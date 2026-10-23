@@ -67,9 +67,11 @@ def decode_predictions(
             cls_single = cls_single.reshape(nc, na).permute(1, 0)  # [na, nc]
             cls_single = cls_single.sigmoid()
 
-            # Keep anchors above threshold
+            # Keep anchors above threshold (NaN-safe)
+            if not torch.isfinite(cls_single).all():
+                continue  # skip this level if logits are NaN/Inf
             score, label = cls_single.max(dim=-1)                  # [na]
-            keep = score > conf_thr
+            keep = (score > conf_thr) & torch.isfinite(score)
             if not keep.any():
                 continue
 

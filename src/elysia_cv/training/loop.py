@@ -116,6 +116,14 @@ class TrainerLoop:
                     scaled_loss = self._grad_scaler.scale(scaled_loss)
                 scaled_loss.backward()
 
+            # NaN guard: detect loss NaN BEFORE it propagates to optimizer/EMA
+            loss_val = loss if isinstance(loss, torch.Tensor) else torch.tensor(loss)
+            if not torch.isfinite(loss_val):
+                print(f"[train] NaN loss at global_step={self.state.global_step}, skipping optimizer step")
+                self.optimizer.zero_grad(set_to_none=True)
+                self.callback.after_micro_step(self)
+                return  # skip this micro-step entirely
+
             micro_count += 1
             total_loss += loss.detach().item() if hasattr(loss, "detach") else float(loss)
             if isinstance(outputs, dict):

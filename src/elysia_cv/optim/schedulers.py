@@ -34,7 +34,12 @@ def build_scheduler(
         gamma = params.get("gamma", 0.1)
         scheduler = torch.optim.lr_scheduler.MultiStepLR(optimizer, milestones=milestones, gamma=gamma)
     elif sched_type == "CosineAnnealing":
-        scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=steps, eta_min=min_lr)
+        scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+            optimizer,
+            T_max=params.pop("T_max", steps),
+            eta_min=params.pop("eta_min", min_lr),
+            **params,
+        )
     elif sched_type == "StepLR":
         step_size = params.get("step_size", 30)
         gamma = params.get("gamma", 0.1)

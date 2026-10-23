@@ -84,7 +84,7 @@ def _bbox_iou(b1: torch.Tensor, b2: torch.Tensor, eps: float = 1e-7) -> torch.Te
 def _ciou_loss(
     pred: torch.Tensor, target: torch.Tensor, eps: float = 1e-7
 ) -> torch.Tensor:
-    """Complete IoU loss — scalar per box pair."""
+    """Complete IoU loss — scalar per box pair.  NaN-safe."""
     iou = _bbox_iou(pred, target, eps)
 
     # Enclosures
@@ -98,15 +98,17 @@ def _ciou_loss(
     c_tgt = (target[..., :2] + target[..., 2:]) / 2
     rho2 = (c_pred[..., 0] - c_tgt[..., 0]) ** 2 + (c_pred[..., 1] - c_tgt[..., 1]) ** 2
 
-    # Aspect ratio penalty
-    w_pred, h_pred = pred[..., 2] - pred[..., 0], pred[..., 3] - pred[..., 1]
-    w_tgt, h_tgt = target[..., 2] - target[..., 0], target[..., 3] - target[..., 1]
-    v = (4 / (math.pi ** 2)) * (torch.atan(w_tgt / (h_tgt + eps)) - torch.atan(w_pred / (h_pred + eps))) ** 2
+    # Aspect ratio penalty (NaN-safe: clamp box dims to avoid atan of inf)
+    w_pred = (pred[..., 2] - pred[..., 0]).clamp(min=eps)
+    h_pred = (pred[..., 3] - pred[..., 1]).clamp(min=eps)
+    w_tgt = (target[..., 2] - target[..., 0]).clamp(min=eps)
+    h_tgt = (target[..., 3] - target[..., 1]).clamp(min=eps)
+    v = (4 / (math.pi ** 2)) * (torch.atan(w_tgt / h_tgt) - torch.atan(w_pred / h_pred)) ** 2
     with torch.no_grad():
         alpha = v / (1 - iou + v + eps)
 
     ciou = 1 - iou + rho2 / (enc_diag + eps) + alpha * v
-    return ciou
+    return torch.nan_to_num(ciou, nan=0.0, posinf=1e6, neginf=0.0)
 
 
 # ---------------------------------------------------------------------------

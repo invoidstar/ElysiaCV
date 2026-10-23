@@ -79,8 +79,19 @@ class ModelEMA:
         """Update the EMA shadow from the current model weights.
 
         Call once **after** ``optimizer.step()``.
+
+        NaN-safe: if any model parameter is NaN/Inf, skip this update
+        (prevents permanent EMA corruption from a single bad batch).
         """
         self._step += 1
+
+        # ── NaN guard: detect corrupted model params before touching shadow ──
+        for name, param in model.named_parameters():
+            if name in self.shadow:
+                if not torch.isfinite(param.data).all():
+                    print(f"[ema] NaN/Inf detected in model param '{name}'; skipping EMA update")
+                    return
+
         d = self._current_decay()
         with torch.no_grad():
             for name, param in model.named_parameters():
@@ -90,11 +101,17 @@ class ModelEMA:
     # ── Apply / Restore ──────────────────────────────────────
 
     def apply_shadow(self, model: nn.Module) -> None:
-        """Temporarily swap model weights with EMA shadow (for evaluation)."""
+        """Temporarily swap model weights with EMA shadow (for evaluation).
+
+        NaN-safe: skips params whose shadow contains NaN/Inf."""
         for name, param in model.named_parameters():
             if name in self.shadow:
+                shadow_val = self.shadow[name]
+                if not torch.isfinite(shadow_val).all():
+                    print(f"[ema] Shadow '{name}' is NaN/Inf — skipping, keeping current weight")
+                    continue
                 self._backup[name] = param.data.clone()
-                param.data.copy_(self.shadow[name])
+                param.data.copy_(shadow_val)
 
     def restore(self, model: nn.Module) -> None:
         """Restore the original training weights after evaluation."""

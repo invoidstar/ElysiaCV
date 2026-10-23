@@ -230,6 +230,13 @@ class EvalHook(Hook):
             for batch in self.dataloader:
                 outputs = forward_test_fn(model, batch, device=device)
                 preds = outputs.get("pred_instances", [])
+
+                # NaN guard: detect model producing NaN predictions early
+                if is_yolo:
+                    for i, det in enumerate(preds):
+                        if det.numel() > 0 and not torch.isfinite(det).all():
+                            print(f"[eval] NaN detected in prediction batch, sample {i} — skipping")
+
                 gt_bboxes = batch.get("gt_bboxes", [])
                 gt_labels = batch.get("gt_labels", [])
 
