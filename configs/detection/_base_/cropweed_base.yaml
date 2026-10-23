@@ -75,6 +75,7 @@ schedule:
   type: CosineAnnealing
   steps: 100000
   params:
+    T_max: 100000
     eta_min: 0.00001
   warmup_steps: 500
   warmup_start_lr: 0.0
