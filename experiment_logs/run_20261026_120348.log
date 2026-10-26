@@ -1,0 +1,16 @@
+[12:03:48] Starting 26-experiment CropAndWeed YOLO benchmark on GPU 7
+[12:03:48] Log: ./experiment_logs/run_20261026_120348.log
+[12:03:49]     variant=yolov11n  classes=2  label=crop_or_weed2
+╔══════════════════════════════════════════════════════════════╗
+║  ElysiaCV Training                                           ║
+║                                                              ║
+║  Run:        yolov11n_2cls                                   ║
+║  Model:      yolo                           Params: 1,572,382║
+║  Optimizer:  AdamW                               LR: 1.00e-03║
+║  Scheduler:  CosineAnnealing                   Steps: 100,000║
+║  Batch:      16                             Img size: 640×640║
+║  Device:     cuda (NVIDIA GeForce RTX 3090)                  ║
+╚══════════════════════════════════════════════════════════════╝
+
+  Engine: TrainerLoop, device=cuda:0
+  [12:04:15] [  0.0%] step      1/100,000  loss=12.1950  lr=2.00e-06  ETA 494h7m6s

@@ -260,9 +260,9 @@ class YOLOv8Loss(nn.Module):
         pred_dist_4 = reg_all.view(B, -1, 4, self.reg_max)  # [B, na, 4, reg_max]
         proj = torch.arange(self.reg_max, dtype=dtype, device=device)
         # Softmax projection
-        pred_lt = (pred_dist_4.softmax(-1) @ proj)             # [B, na, 4]  (l,t,r,b in bins)
-        # to image pixels
-        pred_bboxes = _dist_to_bbox(anchor_points, pred_lt * stride_all, stride_all)  # [B, na, 4] xyxy
+        pred_dist = (pred_dist_4.softmax(-1) @ proj)             # [B, na, 4]  (l,t,r,b in bins, stride-relative)
+        # _dist_to_bbox converts stride-relative distances to pixel coords
+        pred_bboxes = _dist_to_bbox(anchor_points, pred_dist, stride_all)  # [B, na, 4] xyxy
 
         # ---- TAL assigner ----
         target_labels_l, target_bboxes_l, target_scores_l, fg_mask = self.assigner(

@@ -37,7 +37,7 @@ def build_model(cfg: dict) -> nn.Module:
         base = variant[5:]  # hdms_yolov11n → yolov11n
         model = build_hdms(base, num_classes=num_classes)
     else:
-        model = build_yolo(variant, num_classes=num_classes, pretrained=False)
+        model = build_yolo(variant, num_classes=num_classes, pretrained=pretrained)
 
     if pretrained and pretrained_path:
         logger.info(f"Loading pretrained weights from {pretrained_path}")

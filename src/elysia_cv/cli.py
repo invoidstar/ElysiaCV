@@ -312,8 +312,14 @@ def _print_training_header(cfg: Any, resume_from: str | None = None) -> None:
     grad_accum = getattr(cfg.engine.optimization, "gradient_accumulation_steps", 1)
     eff_batch = cfg.data.train.batch_size * grad_accum
 
-    bb_cfg = dict(cfg.model.backbone)
-    img_size = bb_cfg.get("input_size", [448, 448])
+    bb_cfg = dict(cfg.model.backbone) if hasattr(cfg.model, "backbone") and cfg.model.backbone is not None else {}
+    img_size = bb_cfg.get("input_size", [640, 640])
+    # Try to get actual image size from data transforms
+    if hasattr(cfg.data, "train") and hasattr(cfg.data.train, "transforms"):
+        for t in cfg.data.train.transforms:
+            if isinstance(t, dict) and t.get("type") == "Resize" and "scale" in t:
+                img_size = t["scale"]
+                break
     if isinstance(img_size, (list, tuple)):
         img_size = img_size[0]
 

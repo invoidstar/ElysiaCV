@@ -21,7 +21,7 @@ model:
   num_classes: 84
   pretrained: false
   loss_weights:
-    cls: 1.0
+    cls: 0.5
     box: 7.5
     dfl: 1.5
 
