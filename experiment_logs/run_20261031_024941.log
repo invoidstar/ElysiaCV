@@ -1,6 +1,6 @@
-[15:13:08] Starting 26-experiment CropAndWeed YOLO benchmark on GPU 7
-[15:13:08] Log: ./experiment_logs/run_20261030_151308.log
-[15:13:08]     variant=yolov11n  classes=2  label=crop_or_weed2
+[02:49:41] Starting 26-experiment CropAndWeed YOLO benchmark on GPU 7
+[02:49:41] Log: ./experiment_logs/run_20261031_024941.log
+[02:49:41]     variant=yolov11n  classes=2  label=crop_or_weed2
 ╔══════════════════════════════════════════════════════════════╗
 ║  ElysiaCV Training                                           ║
 ║                                                              ║
@@ -13,4 +13,4 @@
 ╚══════════════════════════════════════════════════════════════╝
 
   Engine: TrainerLoop, device=cuda:0
-  [15:13:28] [  0.0%] step      1/100,000  loss=11.9285  lr=2.00e-06  ETA 342h10m19s
+  [02:50:00] [  0.0%] step      1/100,000  loss=21816.2852  lr=2.00e-06  ETA 326h19m14s

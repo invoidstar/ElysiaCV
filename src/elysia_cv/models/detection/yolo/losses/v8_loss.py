@@ -269,14 +269,16 @@ class YOLOv8Loss(nn.Module):
             cls_all, pred_bboxes, anchor_points, gt_labels_t, gt_bboxes_t, mask_gt
         )
 
-        # ---- Classification loss (BCE) ----
+        # ---- Classification loss (BCE, aligned with official Ultralytics) ----
+        # target_cls: one-hot labels * alignment scores for foreground; [0,0] for background.
+        # BCE on ALL anchors — background anchors naturally get suppressed (BCE→0 pushes logits→-∞),
+        # preventing the classification head from collapsing to "everything is foreground".
         target_cls = F.one_hot(target_labels_l.clamp(0, self.nc - 1), self.nc).float()  # [B, na, nc]
         if self.label_smoothing > 0:
             target_cls = target_cls * (1 - self.label_smoothing) + self.label_smoothing / self.nc
-        # Weight foreground samples more
-        weight_cls = (fg_mask.unsqueeze(-1).float() * target_scores_l.unsqueeze(-1)).detach()
-        cls_loss = self.bce(cls_all, target_cls)
-        cls_loss = (cls_loss * weight_cls).sum() / max(weight_cls.sum(), 1)
+        target_cls = target_cls * target_scores_l.unsqueeze(-1)  # soft labels for foreground
+        target_score_sum = max(target_cls.sum(), 1)
+        cls_loss = self.bce(cls_all, target_cls).sum() / target_score_sum
 
         # ---- Box regression loss (CIoU) ----
         if fg_mask.any():
