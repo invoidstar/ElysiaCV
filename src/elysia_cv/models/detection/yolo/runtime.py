@@ -20,6 +20,7 @@ from .losses import YOLOv8Loss, V10Loss
 logger = logging.getLogger(__name__)
 
 _STRIDES = [8, 16, 32]
+_EVAL_CONF_THR = 0.001   # official Ultralytics default for validation
 
 
 # ── Build ────────────────────────────────────────────────────────────────────
@@ -113,13 +114,13 @@ def forward_test(
 
     if isinstance(model, YOLODetector) and model.variant.head == "v10_dual":
         # YOLOv10: use O2O head, no NMS
-        dets = _v10_postprocess(head_out["cls_o2o"], head_out["reg_o2o"])
+        dets = _v10_postprocess(head_out["cls_o2o"], head_out["reg_o2o"], conf_thr=_EVAL_CONF_THR)
         return {"pred_instances": dets, "cls_scores": head_out["cls_o2o"], "reg_preds": head_out["reg_o2o"]}
 
     from .postprocess import decode_predictions
     dets = decode_predictions(
         head_out["cls_scores"], head_out["reg_preds"],
-        strides=_STRIDES, conf_thr=0.25, nms_thr=0.65, max_det=300,
+        strides=_STRIDES, conf_thr=_EVAL_CONF_THR, nms_thr=0.65, max_det=300,
     )
     return {"pred_instances": dets, "cls_scores": head_out["cls_scores"], "reg_preds": head_out["reg_preds"]}
 
@@ -127,7 +128,7 @@ def forward_test(
 def _v10_postprocess(
     cls_list: list[torch.Tensor],
     reg_list: list[torch.Tensor],
-    conf_thr: float = 0.25,
+    conf_thr: float = _EVAL_CONF_THR,
 ) -> list[torch.Tensor]:
     """YOLOv10 NMS‑free post‑processing — per‑image top‑300 detections."""
     B = cls_list[0].shape[0]
@@ -187,7 +188,7 @@ def infer(
     model: nn.Module,
     image: torch.Tensor,
     device: torch.device | None = None,
-    conf_thr: float = 0.25,
+    conf_thr: float = _EVAL_CONF_THR,
 ) -> torch.Tensor | list[torch.Tensor]:
     """Run detection on a single image."""
     if device is None:

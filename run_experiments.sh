@@ -1,7 +1,8 @@
 #!/bin/bash
 # ElysiaCV CropAndWeed YOLO Experiments — sequential on GPU 7
 # 26 experiments: 2-class(10) + 9-class(8) + 84-class(8)
-# All use same budget: 50 epochs, AdamW lr=0.001, batch=16, 640×640, seed=42
+# Default: 50 epochs, AdamW lr=0.001, batch=16, 640×640, seed=42
+# v12/v26: batch=4 + grad_accum=4 (A2C2F global attention OOM mitigation)
 
 set -euo pipefail
 
@@ -27,6 +28,38 @@ source /data/hdd3/chuqi/anaconda3/etc/profile.d/conda.sh
 conda activate "$CONDA_ENV"
 export PYTHONPATH=src
 
+# ── per-model OOM mitigation ──
+# v12/v26 use A2C2F global attention → O(n²) memory on large feature maps
+oom_extra_args() {
+    local variant=$1
+    if [[ "$variant" =~ ^yolov12 ]] || [[ "$variant" =~ ^yolov26 ]]; then
+        echo "data.train.batch_size=4 engine.optimization.gradient_accumulation_steps=4"
+        log "    (OOM mitigation: batch=4, grad_accum=4 → effective batch=16)"
+    fi
+}
+
+# ── single-experiment runner ──
+run_exp() {
+    local variant=$1 name=$2 outdir=$3 nclass=$4 label=$5
+    header "  ⇒ ${variant} (${label})"
+    log "    variant=${variant}  classes=${nclass}  label=${label}"
+
+    local extra
+    extra=$(oom_extra_args "$variant")
+
+    python tools/train.py "$BASE_CONFIG" \
+        --set model.variant=${variant} \
+             model.num_classes=${nclass} \
+             data.train.label_mode=${label} \
+             data.val.label_mode=${label} \
+             run.name=${name} \
+             run.output_dir=${outdir} \
+             ${extra} \
+             2>&1 | tee -a "$MAIN_LOG"
+
+    log "    ✅ ${variant} done"
+}
+
 # ═══════════════════════════════════════════════════════════════
 #  Group 1: 2-class (crop_or_weed2) — 10 experiments
 # ═══════════════════════════════════════════════════════════════
@@ -35,22 +68,7 @@ LABEL=crop_or_weed2
 NCLASS=2
 
 for variant in yolov11n yolov11s yolov10n yolov10s yolov12n yolov12s yolov26n yolov26s hdms_yolov11n hdms_yolov11s; do
-    NAME="${variant}_2cls"
-    OUTDIR="./outputs/checkpoints/2cls/${variant}"
-
-    header "  ⇒ ${variant} (2-class)"
-    log "    variant=${variant}  classes=${NCLASS}  label=${LABEL}"
-
-    python tools/train.py "$BASE_CONFIG" \
-        --set model.variant=${variant} \
-             model.num_classes=${NCLASS} \
-             data.train.label_mode=${LABEL} \
-             data.val.label_mode=${LABEL} \
-             run.name=${NAME} \
-             run.output_dir=${OUTDIR} \
-             2>&1 | tee -a "$MAIN_LOG"
-
-    log "    ✅ ${variant} done"
+    run_exp "$variant" "${variant}_2cls" "./outputs/checkpoints/2cls/${variant}" "$NCLASS" "$LABEL"
 done
 
 # ═══════════════════════════════════════════════════════════════
@@ -62,22 +80,7 @@ LABEL=crop_or_weed9
 NCLASS=9
 
 for variant in yolov11n yolov11s yolov10n yolov10s yolov12n yolov12s yolov26n yolov26s; do
-    NAME="${variant}_9cls"
-    OUTDIR="./outputs/checkpoints/9cls/${variant}"
-
-    header "  ⇒ ${variant} (9-class)"
-    log "    variant=${variant}  classes=${NCLASS}  label=${LABEL}"
-
-    python tools/train.py "$BASE_CONFIG" \
-        --set model.variant=${variant} \
-             model.num_classes=${NCLASS} \
-             data.train.label_mode=${LABEL} \
-             data.val.label_mode=${LABEL} \
-             run.name=${NAME} \
-             run.output_dir=${OUTDIR} \
-             2>&1 | tee -a "$MAIN_LOG"
-
-    log "    ✅ ${variant} done"
+    run_exp "$variant" "${variant}_9cls" "./outputs/checkpoints/9cls/${variant}" "$NCLASS" "$LABEL"
 done
 
 # ═══════════════════════════════════════════════════════════════
@@ -89,22 +92,7 @@ LABEL=full
 NCLASS=84
 
 for variant in yolov11n yolov11s yolov10n yolov10s yolov12n yolov12s yolov26n yolov26s; do
-    NAME="${variant}_84cls"
-    OUTDIR="./outputs/checkpoints/84cls/${variant}"
-
-    header "  ⇒ ${variant} (84-class)"
-    log "    variant=${variant}  classes=${NCLASS}  label=${LABEL}"
-
-    python tools/train.py "$BASE_CONFIG" \
-        --set model.variant=${variant} \
-             model.num_classes=${NCLASS} \
-             data.train.label_mode=${LABEL} \
-             data.val.label_mode=${LABEL} \
-             run.name=${NAME} \
-             run.output_dir=${OUTDIR} \
-             2>&1 | tee -a "$MAIN_LOG"
-
-    log "    ✅ ${variant} done"
+    run_exp "$variant" "${variant}_84cls" "./outputs/checkpoints/84cls/${variant}" "$NCLASS" "$LABEL"
 done
 
 # ═══════════════════════════════════════════════════════════════
