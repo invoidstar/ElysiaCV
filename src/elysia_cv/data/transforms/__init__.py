@@ -31,6 +31,7 @@ from elysia_cv.data.transforms.augmentation import (  # noqa: F401
 from elysia_cv.data.transforms.formatting import (  # noqa: F401
     PackInputs,
     PackDetInputs,
+    PackCountInputs,
     PackSegInputs,
 )
 from elysia_cv.data.transforms.video_loading import (  # noqa: F401

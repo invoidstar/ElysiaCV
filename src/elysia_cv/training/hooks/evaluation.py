@@ -137,6 +137,10 @@ class EvalHook(Hook):
             except Exception:
                 pass
 
+        # Counting models regress a scalar per image — dedicated loop.
+        if getattr(model, "_is_counting", False):
+            return self._evaluate_counting(model, device, metric_instances)
+
         # Detect task type on first batch
         is_detection = False
         first_batch = None
@@ -159,6 +163,46 @@ class EvalHook(Hook):
             return self._evaluate_detection(model, device, metric_instances)
         else:
             return self._evaluate_classification(model, device, metric_instances)
+
+    def _evaluate_counting(self, model, device, metric_instances) -> dict[str, float]:
+        """Counting evaluation — one scalar prediction per image (MAE/RMSE/R²)."""
+        from elysia_cv.models.counting.csnet import forward_test as count_forward_test
+
+        preds_all: list[float] = []
+        gts_all: list[float] = []
+
+        with torch.no_grad():
+            for batch in self.dataloader:
+                outputs = count_forward_test(model, batch, device=device)
+                preds = outputs["pred_counts"].reshape(-1).tolist()
+                gts = outputs.get("gt_counts")
+                gts = gts.reshape(-1).tolist() if gts is not None else [0.0] * len(preds)
+                preds_all.extend(preds)
+                gts_all.extend(gts)
+                for m in metric_instances:
+                    try:
+                        m.update(pred_count=preds, gt_count=gts)
+                    except Exception:
+                        pass
+
+        results: dict[str, float] = {}
+        for m in metric_instances:
+            try:
+                val = m.compute()
+                if isinstance(val, dict):
+                    results.update(val)
+                else:
+                    results[m.__class__.__name__] = float(val)
+            except Exception:
+                pass
+
+        if not results:
+            total_abs = 0.0
+            for idx in range(min(len(preds_all), len(gts_all))):
+                total_abs += abs(preds_all[idx] - gts_all[idx])
+            results["MAE"] = total_abs / max(len(preds_all), 1)
+        results["num_samples"] = float(len(preds_all))
+        return results
 
     def _evaluate_classification(self, model, device, metric_instances) -> dict[str, float]:
         """Standard classification evaluation."""

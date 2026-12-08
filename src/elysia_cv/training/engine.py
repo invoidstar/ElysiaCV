@@ -267,7 +267,14 @@ def _build_loader_from_config(data_cfg: Any, full_config: Any = None) -> Any:
     # Detection tasks need custom collate for variable-size images
     collate_fn = None
     dataset_name = getattr(data_cfg, "dataset_name", "")
-    if dataset_name.upper() == "COCO":
+
+    transform_types = {
+        t.get("type") for t in (getattr(data_cfg, "transforms", None) or []) if isinstance(t, dict)
+    }
+    if "PackCountInputs" in transform_types:
+        from elysia_cv.models.counting.csnet.runtime import collate_count_batch
+        collate_fn = collate_count_batch
+    elif dataset_name.upper() == "COCO":
         from elysia_cv.models.detection.fcos.runtime import (
             _collate_detection_batch,
         )
@@ -325,6 +332,7 @@ def _build_dataset(data_cfg: Any) -> Any:
             root=str(data_cfg.dataset_root or ""),
             split=str(data_cfg.split),
             transforms=transforms,
+            split_file=str(getattr(data_cfg, "split_file", "") or ""),
         )
 
     if dataset_name.upper() in ("MTC", "MTC_MAIZE"):

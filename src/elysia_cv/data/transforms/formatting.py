@@ -47,6 +47,22 @@ class PackDetInputs(PackInputs):
 
 
 @TRANSFORMS.register_module()
+class PackCountInputs(PackInputs):
+    """Pack counting inputs — image tensor + per-image target count.
+
+    Keeps ``inputs`` / ``count`` only; box and point annotations are dropped so
+    count-supervised models (CSNet) are not slowed down by unused targets.
+    """
+
+    def __call__(self, results: dict) -> dict:
+        results = super().__call__(results)
+        results["count"] = int(results.get("count", 0))
+        for key in ("gt_bboxes", "gt_labels", "gt_points", "box_examples"):
+            results.pop(key, None)
+        return results
+
+
+@TRANSFORMS.register_module()
 class PackSegInputs(PackInputs):
     """Pack segmentation-specific data (images + ground-truth masks)."""
 

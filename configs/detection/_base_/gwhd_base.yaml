@@ -64,8 +64,6 @@ data:
       - type: PackDetInputs
 
 engine:
-  max_epochs: 60
-  check_val_every_n_epoch: 5
   optimization:
     gradient_accumulation_steps: 1
     grad_clip_norm: 10.0

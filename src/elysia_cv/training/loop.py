@@ -166,13 +166,20 @@ class TrainerLoop:
 
         with autocast:
             if isinstance(batch, dict) and "inputs" in batch:
-                # YOLO / Video: batch dict consumed internally by forward_train
-                if getattr(self.model, "_is_yolo", False) or getattr(self.model, "_is_video", False):
+                # YOLO / Video / Counting: batch dict consumed by forward_train
+                if (
+                    getattr(self.model, "_is_yolo", False)
+                    or getattr(self.model, "_is_video", False)
+                    or getattr(self.model, "_is_counting", False)
+                ):
                     batch_on_device = {
                         k: v.to(self.device, non_blocking=True) if hasattr(v, "to") else v
                         for k, v in batch.items()
                     }
-                    return self.model._forward_train_fn(self.model, batch_on_device)
+                    fn = getattr(self.model, "_forward_train_fn", None)
+                    if fn is None:
+                        return self.model(batch_on_device)
+                    return fn(self.model, batch_on_device)
 
                 # Standard: unpack inputs + label kwargs
                 inputs = batch["inputs"].to(self.device, non_blocking=True)

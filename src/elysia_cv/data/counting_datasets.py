@@ -155,19 +155,21 @@ class GWHD2021Dataset(_CountingDatasetBase):
         split: str = "train",
         transforms: list[dict[str, Any]] | None = None,
         min_box_size: float = 2.0,
+        split_file: str = "",
     ) -> None:
         super().__init__(root, split, transforms, classes=["wheat_head"])
         self.min_box_size = min_box_size
+        self.split_file = split_file
         self._samples = self._load_samples()
 
     def _csv_path(self) -> Path:
         ann_dir = self.root / "annotations"
-        if self.split == "all":
+        if self.split == "all" or self.split_file:
             return ann_dir / "all.csv"
         return ann_dir / f"{self.split}.csv"
 
     def _image_dir(self) -> Path:
-        if self.split == "all":
+        if self.split == "all" or self.split_file:
             return self.root / "images"
         return self.root / "images" / self.split
 
@@ -186,9 +188,28 @@ class GWHD2021Dataset(_CountingDatasetBase):
                 rows[row["image_name"]].append([x1, y1, x2, y2])
 
         img_dir = self._image_dir()
+        if self.split_file:
+            # Explicit image-list split (e.g. the random 80/10/10 protocol used
+            # by counting papers); names are resolved across all image folders.
+            list_path = Path(self.split_file)
+            if not list_path.is_absolute():
+                list_path = self.root / list_path
+            if not list_path.exists():
+                raise FileNotFoundError(f"split file not found: {list_path}")
+            names = [ln.strip() for ln in list_path.read_text().splitlines() if ln.strip()]
+            lookup = {p.name: p for p in img_dir.rglob("*.jpg")}
+            missing = [n for n in names if n not in lookup]
+            if missing:
+                raise FileNotFoundError(
+                    f"{len(missing)} image(s) from {list_path} not found, e.g. {missing[:3]}"
+                )
+            img_paths = [lookup[n] for n in names]
+        else:
+            img_paths = sorted(img_dir.rglob("*.jpg"))
+
         samples: list[dict[str, Any]] = []
         # Images without annotation still count as zero-target samples.
-        for img_path in sorted(img_dir.rglob("*.jpg")):
+        for img_path in img_paths:
             name = img_path.name
             boxes = np.asarray(rows.get(name, []), dtype=np.float32)
             if boxes.size == 0:

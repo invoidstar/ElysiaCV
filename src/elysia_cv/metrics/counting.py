@@ -108,7 +108,7 @@ class CountingMetrics(nn.Module):
     # ------------------------------------------------------------------
     def compute(self) -> dict[str, float]:
         if not self._pred:
-            return {"MAE": 0.0, "RMSE": 0.0, "NAE": 0.0, "SRE": 0.0, "Bias": 0.0}
+            return {"MAE": 0.0, "RMSE": 0.0, "NAE": 0.0, "SRE": 0.0, "Bias": 0.0, "R2": 0.0}
 
         n = min(len(self._pred), len(self._gt))
         p = self._pred[:n]
@@ -123,10 +123,17 @@ class CountingMetrics(nn.Module):
         nae = sum(rel) / len(rel) if rel else 0.0
         sre = math.sqrt(sum(r * r for r in rel) / len(rel)) if rel else 0.0
 
+        # Coefficient of determination (reported by agricultural counting papers)
+        mean_g = sum(g) / n
+        ss_tot = sum((gi - mean_g) ** 2 for gi in g)
+        ss_res = sum(d * d for d in diff)
+        r2 = 1.0 - ss_res / ss_tot if ss_tot > 0 else 0.0
+
         return {
             "MAE": mae,
             "RMSE": rmse,
             "NAE": nae,
             "SRE": sre,
             "Bias": bias,
+            "R2": r2,
         }

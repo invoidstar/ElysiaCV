@@ -202,8 +202,18 @@ def _make_build_loader_fn(cfg: Any, split: str):
     data_cfg = cfg.data.train if split == "train" else cfg.data.val
     dataset_name = str(getattr(data_cfg, "dataset_name", "")).upper()
 
-    # ── Detection datasets → delegate to engine.py ──
-    if dataset_name in ("COCO", "CROPANDWEED"):
+    # ── Detection / counting datasets → delegate to engine.py ──
+    _ENGINE_DATASETS = (
+        "COCO",
+        "CROPANDWEED",
+        "GWHD2021",
+        "GWHD",
+        "MTC",
+        "MTC_MAIZE",
+        "FSC147",
+        "FSC-147",
+    )
+    if dataset_name in _ENGINE_DATASETS:
         def _build():
             from elysia_cv.training.engine import _build_loader_from_config
             return _build_loader_from_config(data_cfg, cfg)

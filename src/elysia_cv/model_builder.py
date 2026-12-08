@@ -78,6 +78,9 @@ for _alias, _mod in [
 _register("fcos", "elysia_cv.models.detection.fcos.runtime",  family="detection")
 _register("yolo", "elysia_cv.models.detection.yolo.runtime",  family="yolo")
 
+# -- Counting -------------------------------------------------------------------
+_register("csnet", "elysia_cv.models.counting.csnet.runtime", family="counting")
+
 
 # ═══════════════════════════════════════════════════════════════════
 # family-specific builders
@@ -124,6 +127,31 @@ def _build_detection_model(model_cfg_section: Any,
     if pretrained_path:
         model_cfg["pretrained_path"] = pretrained_path
     return build_fn({"model": model_cfg})
+
+
+def _build_counting_model(model_cfg_section: Any,
+                          build_fn,
+                          forward_train_fn,
+                          ) -> nn.Module:
+    """Build a counting model (count regression; CSNet today).
+
+    Architecture hyper-parameters come from ``model.kwargs`` (or top-level
+    ``model.*`` keys), so new counting heads need no schema change.
+    """
+    model_cfg = _cfg_to_dict(model_cfg_section, exclude=("type",))
+    model = build_fn({"model": model_cfg})
+    model._is_counting = True
+
+    def _train_step(m: nn.Module, batch: dict, device: Any = None) -> dict:
+        return forward_train_fn(m, batch, device=device)
+
+    model._forward_train_fn = _train_step
+    model.loss_reduction = str(
+        (model_cfg.get("kwargs") or {}).get("loss_reduction")
+        or model_cfg.get("loss_reduction")
+        or "sum"
+    )
+    return model
 
 
 def _build_yolo_model(model_cfg_section: Any,
@@ -176,6 +204,10 @@ def build_model_from_config(model_cfg_section: Any) -> nn.Module:
 
         if family == "detection":
             return _build_detection_model(model_cfg_section, build_fn)
+
+        if family == "counting":
+            forward_train_fn = mod.forward_train
+            return _build_counting_model(model_cfg_section, build_fn, forward_train_fn)
 
         # unknown family → just call build_fn(raw config)
         return build_fn({"model": _cfg_to_dict(model_cfg_section, exclude=("type",))})
