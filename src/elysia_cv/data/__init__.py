@@ -18,6 +18,11 @@ from elysia_cv.data.coco_dataset import CocoDetectionDataset
 from elysia_cv.data.ade20k_dataset import ADE20KDataset
 from elysia_cv.data.cityscapes_dataset import CityscapesDataset
 from elysia_cv.data.cropandweed_dataset import CropAndWeedDataset
+from elysia_cv.data.counting_datasets import (
+    GWHD2021Dataset,
+    MTCDataset,
+    FSC147Dataset,
+)
 from elysia_cv.data.video_dataset import VideoDataset
 from elysia_cv.data.cache import CachedDataset
 from elysia_cv.data.prefetcher import DataPrefetcher
@@ -37,6 +42,9 @@ __all__ = [
     "ADE20KDataset",
     "CityscapesDataset",
     "CropAndWeedDataset",
+    "GWHD2021Dataset",
+    "MTCDataset",
+    "FSC147Dataset",
     "VideoDataset",
     "CachedDataset",
     "build_dataloader",

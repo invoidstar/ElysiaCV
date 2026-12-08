@@ -1,0 +1,67 @@
+# FSC-147 — Few-Shot Object Counting benchmark (6,135 images, 147 categories)
+# Images are long-edge 384; point annotations -> synthetic boxes (point_radius=8).
+# train 3,659 / val 1,286 / test 1,190 (official split).
+
+data:
+  train:
+    dataset_name: FSC147
+    dataset_root: /data/hdd3/chuqi/data/datasets/FSC147
+    split: train
+    point_radius: 8.0
+    loader:
+      batch_size: 16
+      num_workers: 8
+      pin_memory: true
+      drop_last: true
+    transforms:
+      - type: LoadImageFromFile
+      - type: LoadAnnotations
+      - type: Resize
+        scale: [512, 512]
+        keep_ratio: false
+      - type: RandomFlip
+        prob: 0.5
+      - type: Normalize
+        mean: [0.0, 0.0, 0.0]
+        std: [255.0, 255.0, 255.0]
+      - type: PackDetInputs
+  val:
+    dataset_name: FSC147
+    dataset_root: /data/hdd3/chuqi/data/datasets/FSC147
+    split: val
+    point_radius: 8.0
+    loader:
+      batch_size: 8
+      num_workers: 4
+      pin_memory: true
+      drop_last: false
+    transforms:
+      - type: LoadImageFromFile
+      - type: LoadAnnotations
+      - type: Resize
+        scale: [512, 512]
+        keep_ratio: false
+      - type: Normalize
+        mean: [0.0, 0.0, 0.0]
+        std: [255.0, 255.0, 255.0]
+      - type: PackDetInputs
+  test:
+    dataset_name: FSC147
+    dataset_root: /data/hdd3/chuqi/data/datasets/FSC147
+    split: test
+    point_radius: 8.0
+    loader:
+      batch_size: 8
+      num_workers: 4
+      pin_memory: true
+      drop_last: false
+    transforms:
+      - type: LoadImageFromFile
+      - type: LoadAnnotations
+      - type: Resize
+        scale: [512, 512]
+        keep_ratio: false
+      - type: Normalize
+        mean: [0.0, 0.0, 0.0]
+        std: [255.0, 255.0, 255.0]
+      - type: PackDetInputs

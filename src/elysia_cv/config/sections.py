@@ -128,6 +128,7 @@ class _DataSubSection:
     split: str = ""
     format: str = "kinetics"       # video dataset format
     label_mode: str = "full"       # CropAndWeed label mode
+    point_radius: float = 0.0      # point-only counting datasets: synthetic box half-side
     batch_size: int = 32
     num_workers: int = 2
     prefetch_factor: int = 2
@@ -146,6 +147,7 @@ class _DataSubSection:
             split=str(mapping.get("split", "")),
             format=str(mapping.get("format", "kinetics")),
             label_mode=str(mapping.get("label_mode", "full")),
+            point_radius=float(mapping.get("point_radius", 0.0)),
             batch_size=int(mapping.get("batch_size", loader.get("batch_size", 32))),
             num_workers=int(mapping.get("num_workers", loader.get("num_workers", 2))),
             prefetch_factor=int(mapping.get("prefetch_factor", loader.get("prefetch_factor", 2))),

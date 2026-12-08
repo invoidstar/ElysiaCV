@@ -1,0 +1,66 @@
+# MTC — Maize Tassel Counting (361 images, 3648x2736, official 186/175 split)
+# 13,564 tassels; point annotations -> synthetic square boxes (point_radius=24).
+
+data:
+  train:
+    dataset_name: MTC
+    dataset_root: /data/hdd3/chuqi/data/datasets/MTC_maize_tassel
+    split: train
+    point_radius: 24.0
+    loader:
+      batch_size: 4
+      num_workers: 4
+      pin_memory: true
+      drop_last: true
+    transforms:
+      - type: LoadImageFromFile
+      - type: LoadAnnotations
+      - type: Resize
+        scale: [640, 640]
+        keep_ratio: false
+      - type: RandomFlip
+        prob: 0.5
+      - type: Normalize
+        mean: [0.0, 0.0, 0.0]
+        std: [255.0, 255.0, 255.0]
+      - type: PackDetInputs
+  val:
+    dataset_name: MTC
+    dataset_root: /data/hdd3/chuqi/data/datasets/MTC_maize_tassel
+    split: test
+    point_radius: 24.0
+    loader:
+      batch_size: 4
+      num_workers: 2
+      pin_memory: true
+      drop_last: false
+    transforms:
+      - type: LoadImageFromFile
+      - type: LoadAnnotations
+      - type: Resize
+        scale: [640, 640]
+        keep_ratio: false
+      - type: Normalize
+        mean: [0.0, 0.0, 0.0]
+        std: [255.0, 255.0, 255.0]
+      - type: PackDetInputs
+  test:
+    dataset_name: MTC
+    dataset_root: /data/hdd3/chuqi/data/datasets/MTC_maize_tassel
+    split: test
+    point_radius: 24.0
+    loader:
+      batch_size: 4
+      num_workers: 2
+      pin_memory: true
+      drop_last: false
+    transforms:
+      - type: LoadImageFromFile
+      - type: LoadAnnotations
+      - type: Resize
+        scale: [640, 640]
+        keep_ratio: false
+      - type: Normalize
+        mean: [0.0, 0.0, 0.0]
+        std: [255.0, 255.0, 255.0]
+      - type: PackDetInputs

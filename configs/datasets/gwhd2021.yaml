@@ -1,0 +1,67 @@
+# Global Wheat Head Detection 2021 — single-class wheat head detection / counting
+# 6,512 images (1024x1024), 275,361 boxes, CC-BY-4.0
+#   train 3,655 / val 1,476 / test 1,381
+#
+# Counting metrics (MAE / RMSE) are computed from the number of detected boxes
+# per image; ``count`` is carried through the collate for evaluation.
+
+data:
+  train:
+    dataset_name: GWHD2021
+    dataset_root: /data/hdd3/chuqi/data/datasets/GWHD2021
+    split: train
+    loader:
+      batch_size: 16
+      num_workers: 8
+      pin_memory: true
+      drop_last: true
+    transforms:
+      - type: LoadImageFromFile
+      - type: LoadAnnotations
+      - type: Resize
+        scale: [640, 640]
+        keep_ratio: false
+      - type: RandomFlip
+        prob: 0.5
+      - type: Normalize
+        mean: [0.0, 0.0, 0.0]
+        std: [255.0, 255.0, 255.0]
+      - type: PackDetInputs
+  val:
+    dataset_name: GWHD2021
+    dataset_root: /data/hdd3/chuqi/data/datasets/GWHD2021
+    split: val
+    loader:
+      batch_size: 8
+      num_workers: 4
+      pin_memory: true
+      drop_last: false
+    transforms:
+      - type: LoadImageFromFile
+      - type: LoadAnnotations
+      - type: Resize
+        scale: [640, 640]
+        keep_ratio: false
+      - type: Normalize
+        mean: [0.0, 0.0, 0.0]
+        std: [255.0, 255.0, 255.0]
+      - type: PackDetInputs
+  test:
+    dataset_name: GWHD2021
+    dataset_root: /data/hdd3/chuqi/data/datasets/GWHD2021
+    split: test
+    loader:
+      batch_size: 8
+      num_workers: 4
+      pin_memory: true
+      drop_last: false
+    transforms:
+      - type: LoadImageFromFile
+      - type: LoadAnnotations
+      - type: Resize
+        scale: [640, 640]
+        keep_ratio: false
+      - type: Normalize
+        mean: [0.0, 0.0, 0.0]
+        std: [255.0, 255.0, 255.0]
+      - type: PackDetInputs

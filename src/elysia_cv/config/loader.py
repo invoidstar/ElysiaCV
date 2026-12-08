@@ -45,9 +45,9 @@ _CV_FIELD_MAP: dict[tuple[str, ...], frozenset[str]] = {
     ("model", "neck"): frozenset({"type"}),
     ("model", "head"): frozenset({"type"}),
     ("data",): frozenset({"train", "val", "test"}),
-    ("data", "train"): frozenset({"dataset_name", "dataset_root", "split", "loader", "transforms", "label_mode"}),
-    ("data", "val"): frozenset({"dataset_name", "dataset_root", "split", "loader", "transforms", "label_mode"}),
-    ("data", "test"): frozenset({"dataset_name", "dataset_root", "split", "loader", "transforms"}),
+    ("data", "train"): frozenset({"dataset_name", "dataset_root", "split", "loader", "transforms", "label_mode", "point_radius"}),
+    ("data", "val"): frozenset({"dataset_name", "dataset_root", "split", "loader", "transforms", "label_mode", "point_radius"}),
+    ("data", "test"): frozenset({"dataset_name", "dataset_root", "split", "loader", "transforms", "point_radius"}),
     ("data", "train", "loader"): frozenset(
         {"batch_size", "num_workers", "prefetch_factor", "pin_memory", "persistent_workers", "drop_last"}
     ),

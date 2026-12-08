@@ -99,13 +99,17 @@ def _collate_detection_batch(batch: list[dict[str, Any]]) -> dict[str, Any]:
             img = F.pad(img, (0, max_w - w, 0, max_h - h))
         padded.append(img)
 
-    return {
+    collated = {
         "inputs": torch.stack(padded),                        # [B, C, max_H, max_W]
         "gt_bboxes": [s["gt_bboxes"] for s in batch],        # list of [N_i, 4]
         "gt_labels": [s["gt_labels"] for s in batch],         # list of [N_i]
         "image_id": [s.get("image_id", s.get("img_id", -1)) for s in batch],
         "pad_shape": (max_h, max_w),
     }
+    # Counting datasets carry per-image target counts — propagate for MAE/RMSE.
+    if any("count" in s for s in batch):
+        collated["count"] = [int(s.get("count", 0)) for s in batch]
+    return collated
 
 
 # ═══════════════════════════════════════════════════════════════════

@@ -277,6 +277,11 @@ def _build_loader_from_config(data_cfg: Any, full_config: Any = None) -> Any:
             _collate_detection_batch,
         )
         collate_fn = _collate_detection_batch
+    elif dataset_name.upper() in ("GWHD2021", "GWHD", "MTC", "MTC_MAIZE", "FSC147", "FSC-147"):
+        from elysia_cv.models.detection.fcos.runtime import (
+            _collate_detection_batch,
+        )
+        collate_fn = _collate_detection_batch
 
     return build_dataloader(
         dataset,
@@ -312,6 +317,38 @@ def _build_dataset(data_cfg: Any) -> Any:
             split=str(data_cfg.split),
             transforms=transforms,
             label_mode=label_mode,
+        )
+
+    if dataset_name.upper() in ("GWHD2021", "GWHD"):
+        from elysia_cv.data import GWHD2021Dataset
+        return GWHD2021Dataset(
+            root=str(data_cfg.dataset_root or ""),
+            split=str(data_cfg.split),
+            transforms=transforms,
+        )
+
+    if dataset_name.upper() in ("MTC", "MTC_MAIZE"):
+        from elysia_cv.data import MTCDataset
+        kwargs = {}
+        if float(getattr(data_cfg, "point_radius", 0.0)) > 0:
+            kwargs["point_radius"] = float(data_cfg.point_radius)
+        return MTCDataset(
+            root=str(data_cfg.dataset_root or ""),
+            split=str(data_cfg.split),
+            transforms=transforms,
+            **kwargs,
+        )
+
+    if dataset_name.upper() in ("FSC147", "FSC-147"):
+        from elysia_cv.data import FSC147Dataset
+        kwargs = {}
+        if float(getattr(data_cfg, "point_radius", 0.0)) > 0:
+            kwargs["point_radius"] = float(data_cfg.point_radius)
+        return FSC147Dataset(
+            root=str(data_cfg.dataset_root or ""),
+            split=str(data_cfg.split),
+            transforms=transforms,
+            **kwargs,
         )
 
     if dataset_name.upper() == "VIDEO":

@@ -1,0 +1,93 @@
+# GWHD 2021 shared base config — single-class wheat head detection (detect-then-count).
+#
+# Usage:
+#   python tools/train.py configs/detection/_base_/gwhd_base.yaml \
+#       --set model.variant=yolov11s run.name=yolo11s_gwhd \
+#             run.output_dir=./outputs/checkpoints/gwhd/yolo11s
+
+_base_: ["yolo_base.yaml"]
+
+run:
+  name: gwhd
+  output_dir: ./outputs/checkpoints/gwhd
+  seed: 42
+
+model:
+  variant: yolov11n
+  num_classes: 1
+  pretrained: true
+  loss_weights:
+    cls: 0.5
+    box: 7.5
+    dfl: 1.5
+
+data:
+  train:
+    dataset_name: GWHD2021
+    dataset_root: /data/hdd3/chuqi/data/datasets/GWHD2021
+    split: train
+    loader:
+      batch_size: 8
+      num_workers: 8
+      pin_memory: true
+      drop_last: true
+    transforms:
+      - type: LoadImageFromFile
+      - type: LoadAnnotations
+      - type: Resize
+        scale: [640, 640]
+        keep_ratio: false
+      - type: RandomFlip
+        prob: 0.5
+      - type: Normalize
+        mean: [0.0, 0.0, 0.0]
+        std: [255.0, 255.0, 255.0]
+      - type: PackDetInputs
+  val:
+    dataset_name: GWHD2021
+    dataset_root: /data/hdd3/chuqi/data/datasets/GWHD2021
+    split: val
+    loader:
+      batch_size: 8
+      num_workers: 4
+      pin_memory: true
+      drop_last: false
+    transforms:
+      - type: LoadImageFromFile
+      - type: LoadAnnotations
+      - type: Resize
+        scale: [640, 640]
+        keep_ratio: false
+      - type: Normalize
+        mean: [0.0, 0.0, 0.0]
+        std: [255.0, 255.0, 255.0]
+      - type: PackDetInputs
+
+engine:
+  max_epochs: 60
+  check_val_every_n_epoch: 5
+  optimization:
+    gradient_accumulation_steps: 1
+    grad_clip_norm: 10.0
+
+optim:
+  type: AdamW
+  params:
+    lr: 0.001
+    weight_decay: 0.0005
+
+schedule:
+  type: CosineAnnealing
+  steps: 30000
+  params:
+    T_max: 30000
+    eta_min: 0.00001
+  warmup_steps: 500
+
+eval:
+  eval_freq: 5
+  metrics:
+    - type: MeanAP
+      num_classes: 1
+  save_best: mAP
+  save_final: true
