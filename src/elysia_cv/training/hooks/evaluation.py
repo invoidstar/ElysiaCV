@@ -6,7 +6,7 @@ from typing import Any
 
 import torch
 
-from elysia_cv.training.hooks.base import Hook
+from elysia_cv.training.hooks.base import Hook, metric_lower_is_better
 from elysia_cv.training.distributed import unwrap_model
 
 
@@ -39,7 +39,8 @@ class EvalHook(Hook):
             self.metrics_cfg = list(metrics)
 
         self.save_best_metric = save_best_metric
-        self._best_value = -float("inf")
+        self._lower_is_better = metric_lower_is_better(save_best_metric)
+        self._best_value = float("inf") if self._lower_is_better else -float("inf")
         self._ema = ema  # ModelEMA instance for weight swapping
         self._swa = swa  # SWA instance for weight swapping
         self._metric_history = metric_history  # MetricHistory for curve plotting
@@ -82,7 +83,10 @@ class EvalHook(Hook):
 
         raw_model.train()
 
-        improved = primary > self._best_value
+        if self._lower_is_better:
+            improved = primary < self._best_value
+        else:
+            improved = primary > self._best_value
         if improved:
             self._best_value = primary
 
@@ -93,13 +97,17 @@ class EvalHook(Hook):
         self._notify_logger(
             loop, "on_eval_result",
             step=step, results=results, primary=primary, improved=improved,
+            metric_name=self.save_best_metric or "",
+            lower_is_better=self._lower_is_better,
         )
 
         # Notify CheckpointHook to save best
-        if self.save_best_metric and primary > 0:
+        if self.save_best_metric and primary != 0:
             for hook in loop.callback._hooks:
                 if hasattr(hook, "maybe_save_best"):
-                    hook.maybe_save_best(primary, loop)
+                    hook.maybe_save_best(
+                        primary, loop, lower_is_better=self._lower_is_better
+                    )
 
     def _write_to_hub(self, **kwargs) -> None:
         """Publish eval results to the global MessageHub."""

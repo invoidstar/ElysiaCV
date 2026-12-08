@@ -10,6 +10,16 @@ from __future__ import annotations
 
 from typing import Any
 
+#: Metrics that are minimised — ``eval.save_best`` / early stopping honour this.
+LOWER_IS_BETTER_METRICS = frozenset({"MAE", "RMSE", "MSE", "NAE", "SRE", "LOSS", "VAL_LOSS"})
+
+
+def metric_lower_is_better(name: str | None) -> bool:
+    """Return ``True`` when the metric named *name* should be minimised."""
+    if not name:
+        return False
+    return str(name).strip().upper() in LOWER_IS_BETTER_METRICS
+
 
 class Hook:
     """Base hook class. Override any method to hook into the training loop.

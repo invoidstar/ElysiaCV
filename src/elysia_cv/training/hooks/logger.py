@@ -45,6 +45,8 @@ class LoggerHook(Hook):
         self._loss_window: list[float] = []
         self._loss_ema: float | None = None  # EMA-smoothed loss
         self._best_acc: float | None = None  # tracked from EvalHook
+        self._best_label: str = "Acc"  # metric name backing ``_best_acc``
+        self._lower_is_better: bool = False  # direction of the tracked metric
         self._final_ckpt: str = ""  # tracked from CheckpointHook
         self._is_main = self._should_log()
 
@@ -171,7 +173,7 @@ class LoggerHook(Hook):
         print("║" + "  Training Complete".ljust(W) + "║", flush=True)
         print("║" + f"  Steps:      {step:,}".ljust(W) + "║", flush=True)
         if self._best_acc is not None:
-            print("║" + f"  Best Acc:   {self._best_acc:.4f}".ljust(W) + "║", flush=True)
+            print("║" + f"  Best {self._best_label}:   {self._best_acc:.4f}".ljust(W) + "║", flush=True)
         if self._final_ckpt:
             ckpt = self._final_ckpt.split("/")[-2] + "/" + self._final_ckpt.split("/")[-1] if "/" in self._final_ckpt else self._final_ckpt
             print("║" + f"  Checkpoint: {ckpt}".ljust(W) + "║", flush=True)
@@ -187,21 +189,32 @@ class LoggerHook(Hook):
         improved: bool = False,
         results: dict | None = None,
         primary: float = 0.0,
+        metric_name: str = "",
+        lower_is_better: bool | None = None,
     ) -> None:
         """Record eval result — called by EvalHook. Prints immediately.
 
         Supports both legacy ``(acc, val_loss)`` and new ``(results, primary)``
-        keyword signatures.
+        keyword signatures. ``metric_name`` / ``lower_is_better`` describe the
+        tracked best metric (e.g. ``MAE`` is minimised).
         """
         # Best tracking
         use_acc = acc if acc > 0 else primary
-        if self._best_acc is None or use_acc > self._best_acc:
+        if metric_name:
+            self._best_label = metric_name
+        if lower_is_better is not None:
+            self._lower_is_better = bool(lower_is_better)
+        if self._best_acc is None:
             self._best_acc = use_acc
+        elif self._lower_is_better:
+            self._best_acc = min(self._best_acc, use_acc)
+        else:
+            self._best_acc = max(self._best_acc, use_acc)
 
         flag = " *" if improved else ""
 
         if results and len(results) > 1:
-            # Multi-metric results (detection style)
+            # Multi-metric results (detection / counting style)
             parts = "  ".join(f"{k}={v:.4f}" for k, v in results.items())
             msg = f"  [eval]  step {step:>6,d}  {parts}{flag}"
         else:

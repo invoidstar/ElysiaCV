@@ -9,7 +9,7 @@ from typing import Any
 
 import torch
 
-from elysia_cv.training.hooks.base import Hook
+from elysia_cv.training.hooks.base import Hook, metric_lower_is_better
 from elysia_cv.training.distributed import unwrap_model
 
 
@@ -50,11 +50,20 @@ class CheckpointHook(Hook):
             self._save(loop.state.global_step, loop, tag="final")
         self._cleanup_old()
 
-    def maybe_save_best(self, metric_value: float, loop) -> None:
-        """Call from EvalHook to save best checkpoint."""
+    def maybe_save_best(self, metric_value: float, loop, lower_is_better: bool | None = None) -> None:
+        """Call from EvalHook to save the best checkpoint.
+
+        ``lower_is_better`` defaults to inferring the direction from the metric
+        name (e.g. MAE is minimised).
+        """
         if self.save_best_metric is None:
             return
-        if metric_value > self.best_value:
+        if lower_is_better is None:
+            lower_is_better = metric_lower_is_better(self.save_best_metric)
+        if self.best_value == -float("inf") and lower_is_better:
+            self.best_value = float("inf")
+        is_better = metric_value < self.best_value if lower_is_better else metric_value > self.best_value
+        if is_better:
             self.best_value = metric_value
             self._save(loop.state.global_step, loop, tag=f"best_{self.save_best_metric}")
 
