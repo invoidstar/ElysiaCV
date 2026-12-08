@@ -133,7 +133,7 @@ python -m pip install -e .
 
 ```bash
 # 分类训练（Cassava 疾病分类）
-elysia train configs/classification/cassava_resnet18.yaml
+elysia train configs/experiments/cassava_resnet18.yaml
 
 # 检测训练（COCO，需要 COCO 数据集）
 elysia train configs/detection/fcos_resnet50_coco.yaml \

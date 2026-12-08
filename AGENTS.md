@@ -56,33 +56,24 @@ ElysiaCV/
 ├── tools/train.py / test.py / infer.py  ← 训练/评测/推理入口
 │
 │  ╔══════════════════════════════════════════════════════════════╗
-│  ║  📦 项目侧 — Cassava 木薯叶片病害分类实验                     ║
+│  ║  📦 项目侧 — Cassava 木薯叶片病害细粒度分类实验                ║
 │  ╠══════════════════════════════════════════════════════════════╣
-│  ║  详见 projects/HERBS/AGENTS.md                              ║
+│  ║  论文底稿与实验报告见 docs/paper/                             ║
 │  ║                                                              ║
 ├──╢ configs/                                                     ║
-│  ║ ├── models/mlp.yaml .. swin_base.yaml   模型定义 (9 个)       ║
-│  ║ ├── datasets/cassava.yaml              Cassava 数据集         ║
+│  ║ ├── models/mlp.yaml .. herbs_swin_base.yaml  模型定义          ║
+│  ║ ├── datasets/cassava.yaml / plantvillage_apple.yaml           ║
 │  ║ │        ade20k.yaml / cityscapes.yaml  分割数据集             ║
 │  ║ ├── action_recognition/                动作识别 model + base  ║
 │  ║ │   ├── _base_/video_base.yaml         视频训练 base config    ║
-│  ║ │   ├── tsn_resnet50_ucf101.yaml       TSN                    ║
-│  ║ │   ├── tsm_resnet50_ucf101.yaml       TSM                    ║
-│  ║ │   ├── mvitv2_small_ucf101.yaml       MViTv2                 ║
-│  ║ │   ├── r3d18_ucf101.yaml              R3D-18                 ║
-│  ║ │   ├── x3d_xs_ucf101.yaml             X3D                    ║
-│  ║ │   ├── xclip_vitb16_ucf101.yaml       X-CLIP                 ║
-│  ║ │   ├── st_adapter_vitb16_ucf101.yaml  ST-Adapter             ║
-│  ║ │   └── uniformerv2_ucf101.yaml        UniFormerV2            ║
-│  ║ └── experiments/cassava_*.yaml +       实验组合 (9+2 个)      ║
-│  ║        ade20k_fcn_r50.yaml /                                    ║
-│  ║        cityscapes_fcn_r50.yaml                                  ║
+│  ║ │   └── tsn/tsm/mvitv2/r3d/x3d/xclip/                        ║
+│  ║ │       st_adapter/uniformerv2  (8 个 UCF101 配置)            ║
+│  ║ ├── experiments/                       实验组合 (cassava /     ║
+│  ║ │        plantvillage_apple / 分割 / resnet50_imagenet)       ║
+│  ║ ├── detection/ · segmentation/ · classification/ 任务配置     ║
 │  ║                                                              ║
-├──╢ scripts/run_cassava_experiments.sh     批量实验启动脚本        ║
+├──╢ scripts/launchers/                    批量实验启动脚本        ║
 ├──╢ tools/analyze.py / profile.py           训练后分析 + FLOPs 分析 ║
-├──╢ projects/HERBS/                        项目文档目录            ║
-│  ║ ├── AGENTS.md                          项目约定与实验记录      ║
-│  ║ └── tools/analyze.py                   混淆矩阵 + GradCAM     ║
 │  ║                                                              ║
 │  ╚══════════════════════════════════════════════════════════════╝
 │
@@ -212,7 +203,7 @@ python tools/infer.py configs/experiments/cassava_resnet50.yaml \
 
 elysia config dump configs/experiments/cassava_resnet50.yaml
 
-bash projects/HERBS/scripts/run.sh
+bash scripts/launchers/run_cassava_experiments.sh
 ```
 
 ### 4.7 训练后分析

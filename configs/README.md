@@ -71,7 +71,7 @@ configs/
 python tools/train.py configs/experiments/cassava_resnet50.yaml
 
 # 独立任务配置
-python tools/train.py configs/classification/resnet50_imagenet.yaml
+python tools/train.py configs/experiments/resnet50_imagenet.yaml
 
 # 断点续训
 python tools/train.py configs/experiments/cassava_resnet50.yaml --resume

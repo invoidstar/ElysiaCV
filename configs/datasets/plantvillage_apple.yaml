@@ -1,0 +1,28 @@
+# PlantVillage Apple Leaf Disease (4 classes)
+# 2,536 train / 635 val images (80/20 stratified split)
+# Classes: apple_scab, black_rot, cedar_apple_rust, healthy
+# Data source: Kaggle PlantVillage subset (lab-condition images)
+
+data:
+  train:
+    dataset_name: plantvillage_apple
+    dataset_root: /data/hdd3/chuqi/data/plantvillage_apple
+    split: train
+    num_classes: 4
+    loader:
+      num_workers: 4
+      prefetch_factor: 2
+      pin_memory: true
+      persistent_workers: true
+      drop_last: false
+  val:
+    dataset_name: plantvillage_apple
+    dataset_root: /data/hdd3/chuqi/data/plantvillage_apple
+    split: val
+    num_classes: 4
+    loader:
+      num_workers: 2
+      prefetch_factor: 2
+      pin_memory: true
+      persistent_workers: false
+      drop_last: false

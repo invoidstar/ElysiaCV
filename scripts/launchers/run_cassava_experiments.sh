@@ -3,10 +3,10 @@
 # Cassava Fine-Grained Classification — Experiment Comparison
 #
 # Usage:
-#   bash scripts/run_cassava_experiments.sh              # 单卡 (GPU 6)
-#   bash scripts/run_cassava_experiments.sh --gpu 7      # 指定 GPU
-#   bash scripts/run_cassava_experiments.sh --ddp 2      # 2 卡 DDP
-#   bash scripts/run_cassava_experiments.sh --gpu 4 --ddp 2  # GPU 4,5
+#   bash scripts/launchers/run_cassava_experiments.sh              # 单卡 (GPU 6)
+#   bash scripts/launchers/run_cassava_experiments.sh --gpu 7      # 指定 GPU
+#   bash scripts/launchers/run_cassava_experiments.sh --ddp 2      # 2 卡 DDP
+#   bash scripts/launchers/run_cassava_experiments.sh --gpu 4 --ddp 2  # GPU 4,5
 # ==========================================================================
 set -euo pipefail
 
@@ -21,7 +21,7 @@ while [[ $# -gt 0 ]]; do
         --ddp)        DDP_NPROC="$2";    shift 2 ;;
         --ddp=*)      DDP_NPROC="${1#*=}"; shift ;;
         -h|--help)
-            echo "Usage: bash scripts/run_cassava_experiments.sh [--gpu N] [--ddp N]"
+            echo "Usage: bash scripts/launchers/run_cassava_experiments.sh [--gpu N] [--ddp N]"
             exit 0
             ;;
         *) shift ;;

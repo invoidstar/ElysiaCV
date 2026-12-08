@@ -3,7 +3,7 @@
 
 Usage::
 
-    python tools/infer.py configs/classification/cassava_resnet18.yaml -c best.pt -i image.jpg
+    python tools/infer.py configs/experiments/cassava_resnet18.yaml -c best.pt -i image.jpg
     python tools/infer.py configs/detection/fcos_resnet50_coco.yaml -c best.pt -i /path/to/images/
 
 All arguments are forwarded directly to ``elysia infer``.

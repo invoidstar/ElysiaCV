@@ -200,7 +200,7 @@ class TestCassavaPipeline:
         from elysia_cv.config import load_cv_config_with_object
         from elysia_cv.training.plan import TrainingPlan
 
-        cfg_path = Path(__file__).parent.parent / "configs" / "classification" / "cassava_resnet50.yaml"
+        cfg_path = Path(__file__).parent.parent / "configs" / "experiments" / "cassava_resnet50.yaml"
         assert cfg_path.exists(), f"Config not found: {cfg_path}"
 
         cfg = load_cv_config_with_object(str(cfg_path))

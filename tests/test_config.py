@@ -79,7 +79,7 @@ class TestParseOverrides:
 
     def test_unknown_key_fails(self):
         with pytest.raises(ValueError, match="unknown override key"):
-            _parse_overrides(["model.typo=resnet50"])
+            _parse_overrides(["run.typo=resnet50"])
 
     def test_unknown_top_level_fails(self):
         with pytest.raises(ValueError, match="unknown override key"):

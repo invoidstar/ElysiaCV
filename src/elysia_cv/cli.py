@@ -234,6 +234,60 @@ def _make_build_loader_fn(cfg: Any, split: str):
             )
         return _build
 
+    # ── PlantVillage Apple → ImageFolderDataset ──
+    if dataset_name.upper() == "PLANTVILLAGE_APPLE":
+        from elysia_cv.data.dataset import ImageFolderDataset, TVTransformAdapter
+        from elysia_cv.data.dataloader import build_dataloader
+        import os
+
+        def _build():
+            from torchvision import transforms as T
+            import torch
+
+            # Determine image size from backbone type
+            bb_cfg = dict(cfg.model.backbone)
+            bb_type = bb_cfg.get("type", "ResNet")
+            if bb_type == "MLP":
+                img_size_raw = bb_cfg.get("input_size", [64, 64])
+            else:
+                img_size_raw = bb_cfg.get("input_size", [448, 448])
+            if isinstance(img_size_raw, (list, tuple)):
+                img_size_raw = img_size_raw[0] if img_size_raw[0] == img_size_raw[1] else 448
+
+            if split == "train":
+                tv_pipeline = T.Compose([
+                    T.Resize(int(img_size_raw * 1.14)),
+                    T.RandomResizedCrop(img_size_raw, scale=(0.8, 1.0)),
+                    T.RandomHorizontalFlip(0.5),
+                    T.ColorJitter(0.2, 0.2, 0.2, 0.1),
+                    T.ToTensor(),
+                    T.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
+                ])
+            else:
+                tv_pipeline = T.Compose([
+                    T.Resize(img_size_raw),
+                    T.CenterCrop(img_size_raw),
+                    T.ToTensor(),
+                    T.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
+                ])
+
+            # ImageFolderDataset expects root/split/class/image.jpg layout
+            root_with_split = os.path.join(str(data_cfg.dataset_root or ""), split)
+            ds = ImageFolderDataset(
+                root=root_with_split,
+                split=split,
+                transforms=TVTransformAdapter(tv_pipeline),
+            )
+            return build_dataloader(
+                ds,
+                batch_size=int(getattr(data_cfg, "batch_size", 32)),
+                num_workers=int(getattr(data_cfg, "num_workers", 4)),
+                pin_memory=bool(getattr(data_cfg, "pin_memory", True)),
+                drop_last=bool(getattr(data_cfg, "drop_last", False)),
+                shuffle=(split == "train"),
+            )
+        return _build
+
     # ── Classification ──
     from elysia_cv.data import CassavaDataset
     from elysia_cv.data.dataloader import build_dataloader

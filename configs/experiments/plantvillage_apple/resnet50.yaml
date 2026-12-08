@@ -1,0 +1,14 @@
+# PlantVillage Apple — resnet50
+_base_:
+  - ../../_base_/default_runtime.yaml
+  - ../../models/resnet50.yaml
+  - ../../datasets/plantvillage_apple.yaml
+
+# Override num_classes for PlantVillage Apple (4 classes vs Cassava 5)
+model:
+  head:
+    num_classes: 4
+
+run:
+  name: plantvillage_apple_resnet50
+  output_dir: ./outputs/checkpoints/plantvillage_apple/resnet50

@@ -1,0 +1,14 @@
+# PlantVillage Apple — vit_l16
+_base_:
+  - ../../_base_/default_runtime.yaml
+  - ../../models/vit_l16.yaml
+  - ../../datasets/plantvillage_apple.yaml
+
+# Override num_classes for PlantVillage Apple (4 classes vs Cassava 5)
+model:
+  head:
+    num_classes: 4
+
+run:
+  name: plantvillage_apple_vit_l16
+  output_dir: ./outputs/checkpoints/plantvillage_apple/vit_l16

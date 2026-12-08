@@ -1,7 +1,20 @@
 """Cassava Leaf Disease runtime — build / train / test bridge.
 
-Fine-grained classification with FocalLoss for class imbalance.
-Supports both standard models (Backbone→Head) and FGVC models (Backbone→HERBSNeck).
+Fine-grained classification with FocalLoss (α=0.25, γ=2.0) for class imbalance.
+Supports two model layouts:
+
+- **Standard**: Backbone → Head (LinearClsHead or custom)
+- **FGVC**:      Backbone → HERBSNeck (neck outputs logits directly, no head)
+
+Key design notes:
+- ``build_model()`` mutates the config dict in-place (``pop()`` on type keys).
+  Callers should pass deep-copied configs if reuse is needed.
+- ``CassavaModel.forward()`` handles both inference (return logits) and
+  training (return loss + metrics) via gt_label/gt_label_soft presence.
+- ``forward_train()`` / ``forward_test()`` are standalone alternatives used
+  by some training loops; they duplicate logic in ``CassavaModel.forward()``.
+- MixUp is supported via ``gt_label_soft`` key (soft cross-entropy),
+  but is NOT enabled by default in cassava experiment configs.
 """
 
 from __future__ import annotations

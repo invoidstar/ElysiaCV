@@ -3,7 +3,7 @@
 
 Usage::
 
-    python tools/test.py configs/classification/cassava_resnet18.yaml
+    python tools/test.py configs/experiments/cassava_resnet18.yaml
     python tools/test.py configs/detection/fcos_resnet50_coco.yaml --checkpoint path/to/best.pt
 
 All arguments are forwarded directly to ``elysia test``.

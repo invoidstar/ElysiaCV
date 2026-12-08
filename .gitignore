@@ -16,14 +16,23 @@ env/
 *.swp
 *.swo
 
-# Project experiments (don't upload experiment-specific code/data)
-projects/
 
 # ML / Training outputs
 outputs/
 *.pt
 *.pth
 *.ckpt
+
+# Training logs (entire directory is experiment-private)
+logs/
+
+# Research / paper material — must not be published
+docs/paper/
+docs/rebuttal_reviewer*.md
+docs/experiment_audit.md
+docs/status/
+docs/plans/
+*.docx
 
 # Coverage
 .coverage
@@ -32,9 +41,12 @@ htmlcov/
 # Data
 /data/
 
-# System
+# OS
 .DS_Store
 Thumbs.db
 
 # Jupyter
 .ipynb_checkpoints/
+
+# IDE
+.codebuddy/

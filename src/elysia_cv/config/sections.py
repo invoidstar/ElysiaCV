@@ -63,12 +63,15 @@ class ModelSection:
     pretrained_path: str | None = None
     backbone: dict[str, Any] = field(default_factory=dict)
     neck: dict[str, Any] = field(default_factory=dict)
-    head: dict[str, Any] = field(default_factory=dict)
+    head: dict[str, Any] | None = None
     kwargs: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
-    def _safe_dict(cls, value: Any) -> dict[str, Any]:
-        """Coerce to dict, accepting both dicts and plain strings (TSN backbone)."""
+    def _safe_dict(cls, value: Any) -> dict[str, Any] | None:
+        """Coerce to dict, accepting both dicts and plain strings (TSN backbone).
+        Returns None when value is None (indicates section absent)."""
+        if value is None:
+            return None
         if isinstance(value, Mapping):
             return dict(value)
         if isinstance(value, str) and value:

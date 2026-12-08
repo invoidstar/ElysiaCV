@@ -186,7 +186,7 @@ class TestBuildAndForward:
 class TestConfigs:
     """Verify all 7 YAML configs load without error."""
 
-    _CONFIG_DIR = Path(__file__).parent.parent / "configs" / "classification"
+    _CONFIG_DIR = Path(__file__).parent.parent / "configs" / "experiments"
 
     def _check_config(self, name: str):
         from elysia_cv.config import load_cv_config_with_object

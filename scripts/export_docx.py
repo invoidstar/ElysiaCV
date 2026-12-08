@@ -19,7 +19,7 @@ from docx.enum.section import WD_ORIENT
 from docx.oxml.ns import qn, nsdecls
 from docx.oxml import parse_xml, OxmlElement
 
-PAPER_PATH = Path(__file__).parent.parent / "PAPER.md"
+PAPER_PATH = Path(__file__).parent.parent / "docs" / "paper" / "PAPER.md"
 OUTPUT_PATH = Path(__file__).parent.parent / "outputs" / "paper.docx"
 OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
 

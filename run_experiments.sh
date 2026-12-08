@@ -10,7 +10,7 @@ GPU=7
 export CUDA_VISIBLE_DEVICES=$GPU
 CONDA_ENV="CV"
 BASE_CONFIG="configs/detection/_base_/cropweed_base.yaml"
-LOG_DIR="./experiment_logs"
+LOG_DIR="./logs"
 TIMESTAMP=$(date +%Y%m%d_%H%M%S)
 
 # ── helpers ──

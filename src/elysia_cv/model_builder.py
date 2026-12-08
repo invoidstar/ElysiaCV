@@ -115,11 +115,11 @@ def _build_detection_model(model_cfg_section: Any,
         "backbone": dict(model_cfg_section.backbone),
     }
     neck = getattr(model_cfg_section, "neck", None)
-    if neck is not None:
-        model_cfg["neck"] = dict(neck)
+    if neck is not None and (not isinstance(neck, dict) or len(neck) > 0):
+        model_cfg["neck"] = dict(neck) if isinstance(neck, dict) else neck
     head = getattr(model_cfg_section, "head", None)
-    if head is not None:
-        model_cfg["head"] = dict(head)
+    if head is not None and (not isinstance(head, dict) or len(head) > 0):
+        model_cfg["head"] = dict(head) if isinstance(head, dict) else head
     pretrained_path = getattr(model_cfg_section, "pretrained_path", None)
     if pretrained_path:
         model_cfg["pretrained_path"] = pretrained_path
@@ -197,13 +197,18 @@ def build_model_from_config(model_cfg_section: Any) -> nn.Module:
     # ---- 3. Legacy cassava runtime ----
     try:
         from elysia_cv.models.classification.cassava.runtime import build_model
+        head_attr = getattr(model_cfg_section, "head", None)
         model_cfg = {
             "model": {
                 "type":     model_type,
                 "backbone": dict(model_cfg_section.backbone),
-                "head":     dict(getattr(model_cfg_section, "head", {})),
             }
         }
+        if head_attr is not None and len(head_attr) > 0:
+            model_cfg["model"]["head"] = dict(head_attr)
+        neck_attr = getattr(model_cfg_section, "neck", None)
+        if neck_attr is not None and len(neck_attr) > 0:
+            model_cfg["model"]["neck"] = dict(neck_attr)
         return build_model(model_cfg)
     except Exception:
         pass

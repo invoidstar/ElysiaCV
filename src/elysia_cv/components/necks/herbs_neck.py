@@ -99,6 +99,16 @@ class WeaklySelector(nn.Module):
     the highest confidence for the predicted class. Low-confidence (background)
     tokens are dropped — implementing background suppression.
 
+    .. note::
+
+       **Gradient path**: The per-layer ``classifier_l_*`` parameters do NOT
+       receive gradients from the main classification loss. The ``argmax``
+       (selecting the dominant class) and ``sort`` (ranking tokens) operations
+       produce integer indices that break the autograd graph. The actual token
+       features fed to ``GCNCombiner`` are sliced from the FPN output using
+       these non-differentiable indices. This means the ``classifier_l_*``
+       weights remain at their random initialization values throughout training.
+
     Parameters
     ----------
     feat_dims : dict
@@ -258,8 +268,10 @@ class MultiScaleFPN(nn.Module):
             lo = x[lo_name].transpose(1, 2)
             hi_up = getattr(self, f"up_{hi_name}")(hi)
             # Match spatial sizes
+            # NOTE: F.interpolate with mode="linear" does not support bfloat16.
+            # We cast to float32 for interpolation, then back to original dtype.
             if lo.size(-1) != hi_up.size(-1):
-                hi_up = F.interpolate(hi_up, size=lo.size(-1), mode="linear")
+                hi_up = F.interpolate(hi_up.float(), size=lo.size(-1), mode="linear").to(lo.dtype)
             x[lo_name] = (lo + hi_up).transpose(1, 2)
             x[f"FPN1_{lo_name}"] = x[lo_name]
 
@@ -274,7 +286,7 @@ class MultiScaleFPN(nn.Module):
             hi = x[hi_name].transpose(1, 2)
             lo_dn = getattr(self, f"down_{lo_name}")(lo)
             if hi.size(-1) != lo_dn.size(-1):
-                lo_dn = F.interpolate(lo_dn, size=hi.size(-1), mode="linear")
+                lo_dn = F.interpolate(lo_dn.float(), size=hi.size(-1), mode="linear").to(lo.dtype)
             hi_fused = hi + lo_dn
             x[hi_name] = hi_fused.transpose(1, 2)
 

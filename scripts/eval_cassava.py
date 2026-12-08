@@ -50,12 +50,13 @@ def build_from_exp(cfg_path):
 
 
 def find_best_ckpt(wd):
-    """Find best checkpoint: best_Accuracy > best > latest step."""
-    for prefix in ['checkpoint_best_Accuracy', 'checkpoint_best']:
+    """Find best checkpoint: best_Accuracy > best > final > latest step."""
+    for prefix in ['checkpoint_best_Accuracy', 'checkpoint_best', 'checkpoint_final']:
         path = f'{wd}/{prefix}.pt'
         if os.path.exists(path):
             return prefix, path
 
+    # Intermediate snapshots may have been pruned after training.
     step_files = sorted(
         [f for f in os.listdir(wd) if f.startswith('checkpoint_step_') and f.endswith('.pt')],
         key=lambda x: int(x.replace('checkpoint_step_', '').replace('.pt', '')),

@@ -367,6 +367,17 @@ HERBS_CKPTS = [
     ("final 16,050", "outputs/checkpoints/cassava_herbs_swin_base/checkpoint_final.pt"),
 ]
 
+# Intermediate training snapshots are pruned after training to reclaim disk space.
+# Keep only stages whose checkpoint still exists; fall back to the final one.
+HERBS_CKPTS = [(name, path) for name, path in HERBS_CKPTS if os.path.exists(path)]
+if not HERBS_CKPTS:
+    _final = "outputs/checkpoints/cassava_herbs_swin_base/checkpoint_final.pt"
+    HERBS_CKPTS = [("final", _final)] if os.path.exists(_final) else []
+    if not HERBS_CKPTS:
+        raise FileNotFoundError(
+            "No HERBS checkpoint found; train cassava_herbs_swin_base first.",
+        )
+
 
 # ═══════════════════════════════════════════════════════════════
 # Part 1: All Models

@@ -21,7 +21,7 @@ python tools/train.py <config.yaml> [--set key=value ...] [--resume checkpoint.p
 python tools/train.py configs/experiments/cassava_resnet50.yaml
 
 # 或直接指定模型和数据集（旧格式）
-python tools/train.py configs/classification/resnet50_imagenet.yaml
+python tools/train.py configs/experiments/resnet50_imagenet.yaml
 
 # 检测
 python tools/train.py configs/detection/fcos_resnet50_coco.yaml
@@ -46,7 +46,7 @@ python tools/train.py configs/action_recognition/xclip_vitb16_ucf101.yaml
 ### 覆盖配置
 
 ```bash
-python tools/train.py configs/classification/resnet50_imagenet.yaml \
+python tools/train.py configs/experiments/resnet50_imagenet.yaml \
     --set data.train.dataset_root=/data/imagenet \
     --set schedule.base_lr=0.1 \
     --set optim.params.weight_decay=0.0001
@@ -57,7 +57,7 @@ python tools/train.py configs/classification/resnet50_imagenet.yaml \
 ### 从 Checkpoint 恢复
 
 ```bash
-python tools/train.py configs/classification/resnet50_imagenet.yaml \
+python tools/train.py configs/experiments/resnet50_imagenet.yaml \
     --resume ./outputs/checkpoints/checkpoint_step_10000.pt
 ```
 

@@ -1,0 +1,19 @@
+# PlantVillage Apple — herbs_swin_tiny
+_base_:
+  - ../../_base_/default_runtime.yaml
+  - ../../models/herbs_swin_tiny.yaml
+  - ../../datasets/plantvillage_apple.yaml
+
+# Override for PlantVillage Apple (4 classes vs Cassava 5)
+# HERBS uses neck (not head), so override neck.num_classes
+# From-scratch training: disable pretrained weights (default timm weights expect 224×224)
+model:
+  backbone:
+    pretrained: false
+    input_size: [224, 224]
+  neck:
+    num_classes: 4
+
+run:
+  name: plantvillage_apple_herbs_swin_tiny
+  output_dir: ./outputs/checkpoints/plantvillage_apple/herbs_swin_tiny

@@ -43,10 +43,12 @@ class TrainingPlan:
             model={
                 "type": config.model.type,
                 "pretrained_path": config.model.pretrained_path,
-                "backbone": dict(config.model.backbone),
-                "neck": dict(config.model.neck),
-                "head": dict(config.model.head),
-                "kwargs": dict(config.model.kwargs),
+                "backbone": dict(config.model.backbone or {}),
+                # neck / head may be absent (None) for standard Backbone→Head or
+                # FGVC Backbone→Neck layouts; normalise to empty dicts.
+                "neck": dict(config.model.neck or {}),
+                "head": dict(config.model.head or {}),
+                "kwargs": dict(config.model.kwargs or {}),
             },
             data={
                 "train": {
