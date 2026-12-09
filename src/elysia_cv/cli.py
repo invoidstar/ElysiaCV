@@ -40,6 +40,10 @@ def main(argv: list[str] | None = None) -> None:
     test_parser = sub.add_parser("test", help="run evaluation")
     test_parser.add_argument("config", help="path to YAML config file")
     test_parser.add_argument("--checkpoint", "-c", help="path to checkpoint")
+    test_parser.add_argument(
+        "--split", default="val", choices=["val", "test"],
+        help="dataset split to evaluate on (default: val)",
+    )
 
     # infer
     infer_parser = sub.add_parser("infer", help="run inference on single image")
@@ -199,7 +203,7 @@ def _make_build_loader_fn(cfg: Any, split: str):
     """
     from torch.utils.data import DataLoader
 
-    data_cfg = cfg.data.train if split == "train" else cfg.data.val
+    data_cfg = cfg.data.train if split == "train" else (cfg.data.test if split == "test" else cfg.data.val)
     dataset_name = str(getattr(data_cfg, "dataset_name", "")).upper()
 
     # ── Detection / counting datasets → delegate to engine.py ──
@@ -453,20 +457,18 @@ def _cmd_test(args: argparse.Namespace) -> None:
     load_checkpoint(ckpt_path, model, device)
     print(f"Loaded checkpoint: {ckpt_path}")
 
-    # Build val dataloader
-    val_loader = _make_build_loader_fn(cfg, split="val")()
+    split = getattr(args, "split", "val") or "val"
+
+    # Counting models predict one scalar per image — separate evaluation path
+    if getattr(model, "_is_counting", False):
+        _test_counting(model, cfg, device, split)
+        return
+
+    # Build dataloader for the requested split
+    val_loader = _make_build_loader_fn(cfg, split=split)()
 
     # Build metrics for evaluation
-    from elysia_cv.core.registry import METRICS
-    metric_names = getattr(cfg.eval, "metrics", [{"type": "Accuracy"}])
-    if isinstance(metric_names, (list, tuple)):
-        if metric_names and isinstance(metric_names[0], str):
-            # Legacy: ["Accuracy", "Top5Accuracy"] format
-            metrics = [METRICS.build({"type": m}) for m in metric_names]
-        else:
-            metrics = [METRICS.build(m) for m in metric_names]
-    else:
-        metrics = [METRICS.build({"type": "Accuracy"})]
+    metrics = _build_metrics_from_config(cfg)
 
     # Run evaluation
     with torch.no_grad():
@@ -475,9 +477,56 @@ def _cmd_test(args: argparse.Namespace) -> None:
 
     # Report results
     print("\n" + "=" * 50)
-    print("  Evaluation Results")
+    print(f"  Evaluation Results ({split})")
     print("=" * 50)
     _report_metrics(metrics)
+    print("=" * 50)
+
+
+def _build_metrics_from_config(cfg: Any) -> list:
+    """Instantiate the metric list declared under ``eval.metrics``."""
+    from elysia_cv.core.registry import METRICS
+
+    metric_cfgs = getattr(cfg.eval, "metrics", [{"type": "Accuracy"}])
+    if not isinstance(metric_cfgs, (list, tuple)):
+        return [METRICS.build({"type": "Accuracy"})]
+    if metric_cfgs and isinstance(metric_cfgs[0], str):
+        # Legacy: ["Accuracy", "Top5Accuracy"] format
+        return [METRICS.build({"type": m}) for m in metric_cfgs]
+    return [METRICS.build(m) for m in metric_cfgs]
+
+
+def _test_counting(
+    model: torch.nn.Module,
+    cfg: Any,
+    device: torch.device,
+    split: str,
+) -> None:
+    """Evaluate a counting model (one scalar prediction per image)."""
+    from elysia_cv.models.counting.csnet import forward_test as count_forward_test
+
+    loader = _make_build_loader_fn(cfg, split=split)()
+    metrics = _build_metrics_from_config(cfg)
+
+    num_samples = 0
+    with torch.no_grad():
+        for batch in loader:
+            outputs = count_forward_test(model, batch, device=device)
+            preds = outputs["pred_counts"].reshape(-1).tolist()
+            gts = outputs.get("gt_counts")
+            gts = gts.reshape(-1).tolist() if gts is not None else [0.0] * len(preds)
+            num_samples += len(preds)
+            for m in metrics:
+                try:
+                    m.update(pred_count=preds, gt_count=gts)
+                except Exception:
+                    pass
+
+    print("\n" + "=" * 50)
+    print(f"  Evaluation Results ({split})")
+    print("=" * 50)
+    _report_metrics(metrics)
+    print(f"  {'num_samples':<20s}: {num_samples}")
     print("=" * 50)
 
 

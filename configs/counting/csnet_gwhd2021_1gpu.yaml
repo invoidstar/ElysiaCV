@@ -1,23 +1,36 @@
-# CSNet on GWHD 2021 — single-GPU variant (400 epochs, protocol-preserving).
+# CSNet on GWHD 2021 — single-GPU variant (400 epochs, paper protocol).
 #
-# The base recipe assumes 4 GPUs x batch 8 (162 it/epoch -> 64,800 steps for
-# 400 epochs).  Training on one GPU with batch 8 gives 651 it/epoch, so the
-# same 400-epoch protocol needs 260,400 optimizer steps.
+# Single GPU with batch 32 reproduces the paper's global batch (4 GPUs x 8), so
+# 5,209 train images give 162 it/epoch and 400 epochs = 64,800 steps — the same
+# schedule length as the multi-GPU recipe.
 #
-# Launch (GPU 3):
-#   CUDA_VISIBLE_DEVICES=3 python tools/train.py configs/counting/csnet_gwhd2021_1gpu.yaml
+# NOTE on lr: the trainer drives the optimizer lr from ``schedule.base_lr``
+# (default 0.001) and ignores ``optim.params.lr``.  It is pinned here to the
+# paper value 0.01 so the run is not silently trained at 1/10 of the recipe.
+#
+# Launch (GPU 0):
+#   CUDA_VISIBLE_DEVICES=0 python tools/train.py configs/counting/csnet_gwhd2021_1gpu.yaml
 
 _base_: "csnet_gwhd2021.yaml"
 
 run:
-  name: csnet_gwhd2021_1gpu
-  output_dir: ./outputs/checkpoints/counting/csnet_gwhd2021_1gpu
+  name: csnet_gwhd2021_1gpu_bs32
+  output_dir: ./outputs/checkpoints/counting/csnet_gwhd2021_1gpu_bs32
 
-# 400 epochs x 651 it/epoch (batch 8, 5,209 train images) = 260,400 steps
+data:
+  train:
+    batch_size: 32
+  val:
+    batch_size: 32
+  test:
+    batch_size: 32
+
+# 400 epochs x 162 it/epoch (batch 32, 5,209 train images) = 64,800 steps
 schedule:
-  steps: 260400
+  base_lr: 0.01             # paper: SGD lr 0.01 for global batch 32
+  steps: 64800
   params:
-    milestones: [208320]   # 80% of training, x0.1
+    milestones: [51840]     # 80% of training, x0.1
 
 eval:
-  eval_freq: 3255           # every 5 epochs
+  eval_freq: 810            # every 5 epochs
