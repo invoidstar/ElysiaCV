@@ -129,8 +129,24 @@ class TaskAlignedAssigner:
             fg_mask[b] = topk_mask
 
             if fg_mask[b].any():
+                # Normalise the alignment metric (Ultralytics-style): without this the
+                # positive targets stay ~IoU^6 ≈ 1e-4 and the cls head collapses to
+                # "all background".
+                mask_pos = torch.zeros(na, int(ngt), dtype=torch.float32, device=device)
+                for t in range(int(ngt)):
+                    mask_pos[topk_idx[t], t] = 1.0
+                # an anchor only counts for the GT it is actually assigned to
+                mask_pos *= (idx_best.unsqueeze(1) == torch.arange(
+                    int(ngt), device=device).unsqueeze(0)).float()
+
+                align_m = align * mask_pos                       # [na, ngt]
+                pos_align = align_m.amax(dim=0, keepdim=True)    # [1, ngt]
+                pos_overlaps = (ious.squeeze(0) * mask_pos).amax(dim=0, keepdim=True)
+                norm_align = align_m * pos_overlaps / (pos_align + 1e-9)
+                scores_norm = norm_align.gather(1, idx_best.unsqueeze(1)).squeeze(1)
+
                 target_labels_l[b][fg_mask[b]] = lab_b[0, idx_best[fg_mask[b]]]
-                target_scores_l[b][fg_mask[b]] = scores_best[fg_mask[b]]
+                target_scores_l[b][fg_mask[b]] = scores_norm[fg_mask[b]]
                 target_bboxes_l[b][fg_mask[b]] = g_b[0, idx_best[fg_mask[b]]]
 
         return target_labels_l, target_bboxes_l, target_scores_l, fg_mask

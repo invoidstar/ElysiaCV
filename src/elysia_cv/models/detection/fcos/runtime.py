@@ -143,56 +143,67 @@ def _assign_targets(
         reg_tar = torch.zeros(B, 4, H, W, dtype=torch.float32, device=device)
         pos_msk = torch.zeros(B, H, W, dtype=torch.bool, device=device)
 
+        # Position centres are level-dependent only — hoisted out of the batch loop.
+        ys = (torch.arange(H, device=device, dtype=torch.float32) + 0.5) * stride  # [H]
+        xs = (torch.arange(W, device=device, dtype=torch.float32) + 0.5) * stride  # [W]
+        grid_y, grid_x = torch.meshgrid(ys, xs, indexing="ij")  # [H, W]
+        gx_flat = grid_x.reshape(-1)
+        gy_flat = grid_y.reshape(-1)
+        n_pos_grid = H * W
+
         for b in range(B):
-            bboxes = gt_bboxes[b]   # [N_b, 4]  xyxy
-            labels = gt_labels[b]   # [N_b]
+            bboxes = gt_bboxes[b].to(device=device, dtype=torch.float32)  # [N_b, 4] xyxy
+            labels = gt_labels[b].to(device=device)                        # [N_b]
 
             if bboxes.numel() == 0:
                 continue
 
-            # For each position (h, w), compute image center: (w+0.5)*s, (h+0.5)*s
-            ys = (torch.arange(H, device=device, dtype=torch.float32) + 0.5) * stride  # [H]
-            xs = (torch.arange(W, device=device, dtype=torch.float32) + 0.5) * stride  # [W]
-            grid_y, grid_x = torch.meshgrid(ys, xs, indexing="ij")  # [H, W]
+            x1 = bboxes[:, 0:1]
+            y1 = bboxes[:, 1:2]
+            x2 = bboxes[:, 2:3]
+            y2 = bboxes[:, 3:4]
 
-            # For each GT box, check which centers fall inside
-            for gt_box, gt_label in zip(bboxes, labels):
-                x1, y1, x2, y2 = gt_box
-                inside = (grid_x >= x1) & (grid_x <= x2) & (grid_y >= y1) & (grid_y <= y2)
+            # [N, HW] — which position centres fall inside each GT box
+            inside = (
+                (gx_flat.unsqueeze(0) >= x1)
+                & (gx_flat.unsqueeze(0) <= x2)
+                & (gy_flat.unsqueeze(0) >= y1)
+                & (gy_flat.unsqueeze(0) <= y2)
+            )
 
-                if not inside.any():
-                    # If no center falls inside (small box), assign the nearest position
-                    cx = (x1 + x2) / 2
-                    cy = (y1 + y2) / 2
-                    ci = (cy / stride).long().clamp(0, H - 1)
-                    cj = (cx / stride).long().clamp(0, W - 1)
-                    inside[ci, cj] = True
+            # If no centre falls inside (tiny box), fall back to its nearest position
+            no_centre = ~inside.any(dim=1)
+            if bool(no_centre.any()):
+                ci = (((y1 + y2) / 2.0) / stride).long().squeeze(1).clamp(0, H - 1)
+                cj = (((x1 + x2) / 2.0) / stride).long().squeeze(1).clamp(0, W - 1)
+                rows = torch.arange(bboxes.shape[0], device=device)[no_centre]
+                inside[rows, ci[no_centre] * W + cj[no_centre]] = True
 
-                # Handle conflicts: if a position was already assigned, keep the
-                # one with smaller GT area (more precise)
-                current_area = (x2 - x1) * (y2 - y1)
-                for h_idx, w_idx in zip(*torch.where(inside)):
-                    if pos_msk[b, h_idx, w_idx]:
-                        # Check if current box is smaller → replace
-                        old_label = cls_tar[b, h_idx, w_idx] - 1
-                        old_box = None
-                        for old_gt, old_lbl in zip(bboxes, labels):
-                            if old_lbl == old_label:
-                                old_box = old_gt
-                                break
-                        if old_box is not None:
-                            old_area = (old_box[2] - old_box[0]) * (old_box[3] - old_box[1])
-                            if current_area >= old_area:
-                                continue  # keep previous assignment
+            # Conflict resolution: smallest GT area wins (ties → earlier box).
+            areas = ((x2 - x1) * (y2 - y1)).squeeze(1)                     # [N]
+            key = areas.unsqueeze(1).expand(-1, n_pos_grid).masked_fill(~inside, float("inf"))
+            best_area, best_idx = key.min(dim=0)                           # [HW], [HW]
+            valid = torch.isfinite(best_area)
+            if not bool(valid.any()):
+                continue
 
-                    cls_tar[b, h_idx, w_idx] = gt_label + 1  # 0=bg, 1..C=fg
-                    pos_msk[b, h_idx, w_idx] = True
+            owner = best_idx[valid]                                        # [K]
+            cls_flat = cls_tar[b].reshape(-1)
+            pos_flat = pos_msk[b].reshape(-1)
+            cls_flat[valid] = labels[owner] + 1                            # 0=bg, 1..C=fg
+            pos_flat[valid] = True
 
-                    # Regression: l, t, r, b
-                    reg_tar[b, 0, h_idx, w_idx] = grid_x[h_idx, w_idx] - x1  # l
-                    reg_tar[b, 1, h_idx, w_idx] = grid_y[h_idx, w_idx] - y1  # t
-                    reg_tar[b, 2, h_idx, w_idx] = x2 - grid_x[h_idx, w_idx]  # r
-                    reg_tar[b, 3, h_idx, w_idx] = y2 - grid_y[h_idx, w_idx]  # b
+            gx_v = gx_flat[valid]
+            gy_v = gy_flat[valid]
+            x1v = x1.squeeze(1)[owner]
+            y1v = y1.squeeze(1)[owner]
+            x2v = x2.squeeze(1)[owner]
+            y2v = y2.squeeze(1)[owner]
+
+            reg_tar[b, 0].reshape(-1)[valid] = gx_v - x1v   # l
+            reg_tar[b, 1].reshape(-1)[valid] = gy_v - y1v   # t
+            reg_tar[b, 2].reshape(-1)[valid] = x2v - gx_v   # r
+            reg_tar[b, 3].reshape(-1)[valid] = y2v - gy_v   # b
 
         all_cls_targets.append(cls_tar)
         all_reg_targets.append(reg_tar)
