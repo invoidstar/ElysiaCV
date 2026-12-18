@@ -171,6 +171,7 @@ class TrainerLoop:
                     getattr(self.model, "_is_yolo", False)
                     or getattr(self.model, "_is_video", False)
                     or getattr(self.model, "_is_counting", False)
+                    or getattr(self.model, "_is_detection", False)
                 ):
                     batch_on_device = {
                         k: v.to(self.device, non_blocking=True) if hasattr(v, "to") else v

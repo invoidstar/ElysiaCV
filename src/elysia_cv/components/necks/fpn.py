@@ -95,9 +95,11 @@ class FPN(nn.Module):
         # Build from top to bottom
         for i in range(self.num_ins - 1, 0, -1):
             prev_shape = laterals[i - 1].shape[2:]
-            laterals[i - 1] = laterals[i - 1] + F.interpolate(
-                laterals[i], size=prev_shape, mode="nearest"
-            )
+            # torch < 2.0 has no bfloat16 nearest-neighbour upsample kernel,
+            # so run the resize in fp32 and cast back (no-op for fp32/fp16).
+            src = laterals[i]
+            up = F.interpolate(src.float(), size=prev_shape, mode="nearest")
+            laterals[i - 1] = laterals[i - 1] + up.to(src.dtype)
 
         # Output convs
         outs = [conv(laterals[i]) for i, conv in enumerate(self.fpn_convs)]

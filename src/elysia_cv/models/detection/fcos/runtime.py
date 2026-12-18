@@ -104,6 +104,7 @@ def _collate_detection_batch(batch: list[dict[str, Any]]) -> dict[str, Any]:
         "gt_bboxes": [s["gt_bboxes"] for s in batch],        # list of [N_i, 4]
         "gt_labels": [s["gt_labels"] for s in batch],         # list of [N_i]
         "image_id": [s.get("image_id", s.get("img_id", -1)) for s in batch],
+        "img_path": [s.get("img_path", "") for s in batch],
         "pad_shape": (max_h, max_w),
     }
     # Counting datasets carry per-image target counts — propagate for MAE/RMSE.
@@ -216,6 +217,31 @@ def _assign_targets(
 # Loss computation
 # ═══════════════════════════════════════════════════════════════════
 
+def _sigmoid_focal_loss(
+    logits: torch.Tensor,
+    targets: torch.Tensor,
+    alpha: float = 0.25,
+    gamma: float = 2.0,
+) -> torch.Tensor:
+    """Sigmoid focal loss (FCOS / RetinaNet style), element-wise.
+
+    FCOS is a *dense binary* detector: every class is an independent
+    sigmoid, background = all zeros.  Softmax cross-entropy does not apply
+    here — with a single foreground class the softmax degenerates to a
+    constant 1.0, so the loss (and its gradient) are identically zero.
+    """
+    p = torch.sigmoid(logits)
+    ce = torch.nn.functional.binary_cross_entropy_with_logits(
+        logits, targets, reduction="none",
+    )
+    p_t = p * targets + (1.0 - p) * (1.0 - targets)
+    loss = ce * (1.0 - p_t).pow(gamma)
+    if alpha >= 0:
+        alpha_t = alpha * targets + (1.0 - alpha) * (1.0 - targets)
+        loss = alpha_t * loss
+    return loss
+
+
 def _compute_cls_loss(
     cls_scores: list[torch.Tensor],
     cls_targets: list[torch.Tensor],
@@ -223,46 +249,33 @@ def _compute_cls_loss(
     num_classes: int,
     bg_weight: float = 1.0,
 ) -> torch.Tensor:
-    """Classification loss: CE with positive/negative sampling.
+    """Classification loss: sigmoid focal loss, normalised by #positives.
 
-    Target encoding: 0=bg, 1..C=fg class.  Converted to 0..C-1 for the
-    C-class head (bg excluded from loss via ignore_index).
+    Target encoding (see ``_assign_targets``): 0=bg, 1..C=fg class index+1,
+    which maps to a one-hot row over the C sigmoid outputs.
     """
-    cls_loss_fn = torch.nn.CrossEntropyLoss(ignore_index=-100)
+    total: torch.Tensor | None = None
+    n_pos_total = 0
 
-    losses = []
-    for scores, targets, pos in zip(cls_scores, cls_targets, pos_masks):
+    for scores, targets in zip(cls_scores, cls_targets):
         B, C, H, W = scores.shape
+        logits = scores.permute(0, 2, 3, 1).reshape(-1, C)   # [B*H*W, C]
+        tgt = targets.reshape(-1).long()                     # [B*H*W] 0..C
 
-        scores_flat = scores.permute(0, 2, 3, 1).reshape(-1, C)   # [B*H*W, C]
-        targets_flat = targets.reshape(-1)                          # [B*H*W]  values 0..C
-        pos_flat = pos.reshape(-1)                                  # [B*H*W]
-
-        # Convert targets: 0=bg→ignore, 1..C=fg→0..C-1
-        targets_adjusted = targets_flat.clone()
-        targets_adjusted[targets_flat == 0] = -100
-        targets_adjusted[targets_flat > 0] = targets_adjusted[targets_flat > 0] - 1
-
-        n_pos = pos_flat.sum().item()
+        onehot = torch.zeros_like(logits)
+        fg = tgt > 0
+        n_pos = int(fg.sum().item())
+        n_pos_total += n_pos
         if n_pos == 0:
-            continue  # no positive samples in this level
+            continue
+        onehot[fg, tgt[fg] - 1] = 1.0
 
-        n_neg = min(n_pos, int((~pos_flat).sum().item()))
+        loss_sum = _sigmoid_focal_loss(logits, onehot).sum()
+        total = loss_sum if total is None else total + loss_sum
 
-        pos_idx = torch.where(pos_flat)[0]
-        neg_pool = torch.where(~pos_flat)[0]
-        if len(neg_pool) > 0:
-            neg_idx = neg_pool[torch.randperm(len(neg_pool), device=neg_pool.device)[:n_neg]]
-            all_idx = torch.cat([pos_idx, neg_idx])
-        else:
-            all_idx = pos_idx
-
-        loss = cls_loss_fn(scores_flat[all_idx], targets_adjusted[all_idx])
-        losses.append(loss)
-
-    if not losses:
+    if total is None:
         return torch.tensor(0.0, device=cls_scores[0].device, requires_grad=True)
-    return torch.stack(losses).mean()
+    return total / max(n_pos_total, 1)
 
 
 def _compute_reg_loss(

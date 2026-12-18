@@ -80,6 +80,11 @@ _register("yolo", "elysia_cv.models.detection.yolo.runtime",  family="yolo")
 
 # -- Counting -------------------------------------------------------------------
 _register("csnet", "elysia_cv.models.counting.csnet.runtime", family="counting")
+_register("transcrowd", "elysia_cv.models.counting.transcrowd.runtime", family="counting")
+_register("mcnn", "elysia_cv.models.counting.density.runtime", family="counting")
+_register("csrnet", "elysia_cv.models.counting.density.runtime", family="counting")
+_register("p2pnet", "elysia_cv.models.counting.p2pnet.runtime", family="counting")
+_register("tasselnetv2", "elysia_cv.models.counting.tasselnet.runtime", family="counting")
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -111,8 +116,15 @@ def _build_video_model(model_cfg_section: Any,
 
 def _build_detection_model(model_cfg_section: Any,
                            build_fn,
+                           forward_train_fn=None,
+                           forward_test_fn=None,
                            ) -> nn.Module:
-    """Build a detection model (FCOS etc)."""
+    """Build a detection model (FCOS etc).
+
+    Detection runtimes consume the whole collated batch dict
+    (``inputs`` + ``gt_bboxes`` + ``gt_labels``), so — like YOLO — the
+    train/test entry points are attached to the module for the engine.
+    """
     model_cfg: dict[str, Any] = {
         "type":     model_cfg_section.type,
         "backbone": dict(model_cfg_section.backbone),
@@ -126,12 +138,29 @@ def _build_detection_model(model_cfg_section: Any,
     pretrained_path = getattr(model_cfg_section, "pretrained_path", None)
     if pretrained_path:
         model_cfg["pretrained_path"] = pretrained_path
-    return build_fn({"model": model_cfg})
+    model = build_fn({"model": model_cfg})
+
+    if forward_train_fn is not None:
+        model._is_detection = True
+
+        def _train_step(m: nn.Module, batch: dict, device: Any = None) -> dict:
+            return forward_train_fn(m, batch, device=device)
+
+        model._forward_train_fn = _train_step
+
+        if forward_test_fn is not None:
+            def _test_step(m: nn.Module, batch: dict, device: Any = None) -> dict:
+                return forward_test_fn(m, batch, device=device)
+
+            model._forward_test_fn = _test_step
+
+    return model
 
 
 def _build_counting_model(model_cfg_section: Any,
                           build_fn,
                           forward_train_fn,
+                          forward_test_fn=None,
                           ) -> nn.Module:
     """Build a counting model (count regression; CSNet today).
 
@@ -146,6 +175,13 @@ def _build_counting_model(model_cfg_section: Any,
         return forward_train_fn(m, batch, device=device)
 
     model._forward_train_fn = _train_step
+
+    if forward_test_fn is not None:
+        def _test_step(m: nn.Module, batch: dict, device: Any = None) -> dict:
+            return forward_test_fn(m, batch, device=device)
+
+        model._forward_test_fn = _test_step
+
     model.loss_reduction = str(
         (model_cfg.get("kwargs") or {}).get("loss_reduction")
         or model_cfg.get("loss_reduction")
@@ -157,6 +193,7 @@ def _build_counting_model(model_cfg_section: Any,
 def _build_yolo_model(model_cfg_section: Any,
                       build_fn,
                       forward_train_fn,
+                      forward_test_fn=None,
                       ) -> nn.Module:
     """Build a YOLO detection model."""
     variant     = str(getattr(model_cfg_section, "variant",     "yolov11n"))
@@ -172,6 +209,13 @@ def _build_yolo_model(model_cfg_section: Any,
     })
     model._is_yolo = True
     model._forward_train_fn = forward_train_fn
+
+    if forward_test_fn is not None:
+        def _test_step(m: nn.Module, batch: dict, device: Any = None) -> dict:
+            return forward_test_fn(m, batch, device=device)
+
+        model._forward_test_fn = _test_step
+
     return model
 
 
@@ -200,14 +244,24 @@ def build_model_from_config(model_cfg_section: Any) -> nn.Module:
 
         if family == "yolo":
             forward_train_fn = getattr(mod, "forward_train")
-            return _build_yolo_model(model_cfg_section, build_fn, forward_train_fn)
+            forward_test_fn = getattr(mod, "forward_test", None)
+            return _build_yolo_model(
+                model_cfg_section, build_fn, forward_train_fn, forward_test_fn
+            )
 
         if family == "detection":
-            return _build_detection_model(model_cfg_section, build_fn)
+            forward_train_fn = getattr(mod, "forward_train", None)
+            forward_test_fn = getattr(mod, "forward_test", None)
+            return _build_detection_model(
+                model_cfg_section, build_fn, forward_train_fn, forward_test_fn
+            )
 
         if family == "counting":
             forward_train_fn = mod.forward_train
-            return _build_counting_model(model_cfg_section, build_fn, forward_train_fn)
+            forward_test_fn = getattr(mod, "forward_test", None)
+            return _build_counting_model(
+                model_cfg_section, build_fn, forward_train_fn, forward_test_fn
+            )
 
         # unknown family → just call build_fn(raw config)
         return build_fn({"model": _cfg_to_dict(model_cfg_section, exclude=("type",))})

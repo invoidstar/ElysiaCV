@@ -49,9 +49,15 @@ def find_checkpoint(
             os.path.join(root, "checkpoint_step_*.pt"),
         ]
     elif prefer_best:
+        # ``checkpoint_best_<METRIC>.pt`` is the name the training hook writes
+        # for a config with ``save_best: MAE`` (the counting default).  Without
+        # the wildcard entry the search silently fell through to
+        # ``checkpoint_final.pt``, i.e. an eval could report the last epoch
+        # while claiming the best one.
         candidates = [
             os.path.join(root, "checkpoint_best_Accuracy.pt"),
             os.path.join(root, "checkpoint_best.pt"),
+            os.path.join(root, "checkpoint_best_*.pt"),
             os.path.join(root, "checkpoint_final.pt"),
         ]
     else:

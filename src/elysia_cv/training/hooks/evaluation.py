@@ -6,6 +6,7 @@ from typing import Any
 
 import torch
 
+from elysia_cv.metrics.counting import CountingMetrics
 from elysia_cv.training.hooks.base import Hook, metric_lower_is_better
 from elysia_cv.training.distributed import unwrap_model
 
@@ -174,7 +175,9 @@ class EvalHook(Hook):
 
     def _evaluate_counting(self, model, device, metric_instances) -> dict[str, float]:
         """Counting evaluation — one scalar prediction per image (MAE/RMSE/R²)."""
-        from elysia_cv.models.counting.csnet import forward_test as count_forward_test
+        count_forward_test = getattr(model, "_forward_test_fn", None)
+        if count_forward_test is None:
+            from elysia_cv.models.counting.csnet import forward_test as count_forward_test
 
         preds_all: list[float] = []
         gts_all: list[float] = []
@@ -293,7 +296,33 @@ class EvalHook(Hook):
                 gt_labels = batch.get("gt_labels", [])
 
                 for i in range(len(preds)):
+                    # Counting metrics must see *every* image, including those
+                    # where the detector predicts nothing (count = 0).
+                    n_pred = 0
+                    if is_yolo:
+                        det_i = preds[i]
+                        if det_i.numel() > 0:
+                            thr = max(
+                                [getattr(m, "score_thr", 0.25) for m in metric_instances
+                                 if isinstance(m, CountingMetrics)] or [0.25]
+                            )
+                            n_pred = int((det_i[:, 4] >= thr).sum().item())
+                    else:
+                        scores_i = preds[i]["scores"]
+                        thr = max(
+                            [getattr(m, "score_thr", 0.25) for m in metric_instances
+                             if isinstance(m, CountingMetrics)] or [0.25]
+                        )
+                        n_pred = int((scores_i >= thr).sum().item()) if scores_i.numel() else 0
+                    n_gt = len(gt_bboxes[i]) if i < len(gt_bboxes) else 0
+
                     for m in metric_instances:
+                        if isinstance(m, CountingMetrics):
+                            try:
+                                m.update(pred_count=[n_pred], gt_count=[n_gt])
+                            except Exception:
+                                pass
+                            continue
                         try:
                             if is_yolo:
                                 # YOLO: preds[i] is Tensor [N,6] (x1,y1,x2,y2,score,label)

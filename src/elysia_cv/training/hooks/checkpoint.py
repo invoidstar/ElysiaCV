@@ -97,14 +97,42 @@ class CheckpointHook(Hook):
                 hook.on_checkpoint_saved(**kwargs)
 
     def _cleanup_old(self) -> None:
+        """Delete stale ``step_*`` checkpoints, never ``best_*`` / ``final``.
+
+        ``checkpoint_best_<metric>.pt`` is rewritten in place, so the same
+        path is appended once per improvement; a naive "keep the last N
+        entries" trim therefore unlinks the best checkpoint as soon as the
+        run saves a few more steps.  Downstream tooling (the benchmark
+        launcher, ``find_checkpoint``) then silently falls back to the
+        final-epoch weights.
+        """
         if len(self._saved_paths) <= self.max_keep:
             return
-        for path in self._saved_paths[:-self.max_keep]:
+        kept = self._saved_paths[-self.max_keep:]
+        dropped = self._saved_paths[:-self.max_keep]
+
+        pinned: list[Path] = []
+        for path in dropped:
+            name = path.name
+            if name.startswith("checkpoint_best_") or name == "checkpoint_final.pt":
+                continue
             try:
                 path.unlink(missing_ok=True)
             except OSError:
                 pass
-        self._saved_paths = self._saved_paths[-self.max_keep:]
+        for path in kept:
+            name = path.name
+            if name.startswith("checkpoint_best_") or name == "checkpoint_final.pt":
+                pinned.append(path)
+
+        # de-duplicate while preserving order
+        seen: set[str] = set()
+        unique: list[Path] = []
+        for path in kept + pinned:
+            if path.name not in seen:
+                seen.add(path.name)
+                unique.append(path)
+        self._saved_paths = unique
 
     def load_checkpoint(self, path: str, loop) -> int:
         """Restore training state from checkpoint; return the step to resume from."""

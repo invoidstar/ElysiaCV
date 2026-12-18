@@ -5,7 +5,7 @@ Supports Conv2d, Linear, BatchNorm2d, LayerNorm, MaxPool2d,
 AvgPool2d, AdaptiveAvgPool2d, ReLU / GELU / Sigmoid, and Dropout.
 
 Usage:
-    python tools/profile.py configs/experiments/cassava_resnet50.yaml
+    python tools/profile.py configs/experiments/resnet50_imagenet.yaml
     python tools/profile.py <config.yaml> --input-size 3 224 224
     python tools/profile.py <config.yaml> --verbose   # per-layer detail
 

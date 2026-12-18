@@ -44,6 +44,14 @@ def main(argv: list[str] | None = None) -> None:
         "--split", default="val", choices=["val", "test"],
         help="dataset split to evaluate on (default: val)",
     )
+    test_parser.add_argument(
+        "--dump-preds", default=None, metavar="PATH",
+        help="write per-image pred/gt counts to a CSV file (for paired tests)",
+    )
+    test_parser.add_argument(
+        "--set", nargs="*", default=[], metavar="KEY=VALUE",
+        help="override config values (e.g. --set eval.metrics.0.score_thr=0.4)",
+    )
 
     # infer
     infer_parser = sub.add_parser("infer", help="run inference on single image")
@@ -154,8 +162,23 @@ def _apply_cli_overrides(cfg: Any, overrides: list[str]) -> Any:
         parts = key.split(".")
         obj = cfg
         for part in parts[:-1]:
-            obj = getattr(obj, part)
+            # ``eval.metrics.0.score_thr`` is a dict inside a list: a plain
+            # ``getattr`` raised there and the override was dropped with only a
+            # warning, so the sweep silently evaluated the default threshold.
+            if isinstance(obj, dict):
+                obj = obj[part]
+            elif isinstance(obj, (list, tuple)):
+                obj = obj[int(part)]
+            else:
+                obj = getattr(obj, part)
         attr = parts[-1]
+
+        if isinstance(obj, dict):
+            obj[attr] = value
+            continue
+        if isinstance(obj, list):
+            obj[int(attr)] = value
+            continue
 
         try:
             object.__setattr__(obj, attr, value)
@@ -441,6 +464,11 @@ def _cmd_test(args: argparse.Namespace) -> None:
     from elysia_cv.config import load_cv_config_with_object
 
     cfg = load_cv_config_with_object(args.config)
+    # Box-supervised baselines count every detection above ``score_thr``, so the
+    # threshold materially changes MAE.  Sweeping it on val (never on test) is
+    # the only fair way to compare them against density-map counters.
+    if getattr(args, "set", None):
+        cfg = _apply_cli_overrides(cfg, args.set)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     # Build model
@@ -460,8 +488,16 @@ def _cmd_test(args: argparse.Namespace) -> None:
     split = getattr(args, "split", "val") or "val"
 
     # Counting models predict one scalar per image — separate evaluation path
+    dump_path = getattr(args, "dump_preds", None)
+
     if getattr(model, "_is_counting", False):
-        _test_counting(model, cfg, device, split)
+        _test_counting(model, cfg, device, split, dump_path=dump_path)
+        return
+
+    # Box-supervised baselines are evaluated as counters (MAE/RMSE on the
+    # number of boxes above score_thr), same protocol as the training hook.
+    if getattr(model, "_is_yolo", False) or getattr(model, "_is_detection", False):
+        _test_detection(model, cfg, device, split, dump_path=dump_path)
         return
 
     # Build dataloader for the requested split
@@ -496,18 +532,40 @@ def _build_metrics_from_config(cfg: Any) -> list:
     return [METRICS.build(m) for m in metric_cfgs]
 
 
+def _dump_pred_rows(path: str, rows: list[tuple[str, float, float]]) -> None:
+    """Write ``image,pred,gt`` rows so paired significance tests are possible.
+
+    MAE alone cannot tell whether two models differ beyond noise; a paired
+    test (Wilcoxon signed-rank / bootstrap over images) needs the per-image
+    residuals, which are otherwise thrown away after each batch.
+    """
+    import csv
+
+    out_path = os.path.abspath(path)
+    os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
+    with open(out_path, "w", newline="") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["image", "pred", "gt"])
+        writer.writerows(rows)
+    print(f"  {'dump_preds':<20s}: {out_path} ({len(rows)} rows)")
+
+
 def _test_counting(
     model: torch.nn.Module,
     cfg: Any,
     device: torch.device,
     split: str,
+    dump_path: str | None = None,
 ) -> None:
     """Evaluate a counting model (one scalar prediction per image)."""
-    from elysia_cv.models.counting.csnet import forward_test as count_forward_test
+    count_forward_test = getattr(model, "_forward_test_fn", None)
+    if count_forward_test is None:
+        from elysia_cv.models.counting.csnet import forward_test as count_forward_test
 
     loader = _make_build_loader_fn(cfg, split=split)()
     metrics = _build_metrics_from_config(cfg)
 
+    rows: list[tuple[str, float, float]] = []
     num_samples = 0
     with torch.no_grad():
         for batch in loader:
@@ -516,6 +574,11 @@ def _test_counting(
             gts = outputs.get("gt_counts")
             gts = gts.reshape(-1).tolist() if gts is not None else [0.0] * len(preds)
             num_samples += len(preds)
+            if dump_path:
+                names = list(batch.get("img_path", []) or [])
+                for idx, (pred, gt) in enumerate(zip(preds, gts)):
+                    name = names[idx] if idx < len(names) else f"#{len(rows)}"
+                    rows.append((str(name), float(pred), float(gt)))
             for m in metrics:
                 try:
                     m.update(pred_count=preds, gt_count=gts)
@@ -527,6 +590,99 @@ def _test_counting(
     print("=" * 50)
     _report_metrics(metrics)
     print(f"  {'num_samples':<20s}: {num_samples}")
+    if dump_path:
+        _dump_pred_rows(dump_path, rows)
+    print("=" * 50)
+
+
+def _test_detection(
+    model: torch.nn.Module,
+    cfg: Any,
+    device: torch.device,
+    split: str,
+    dump_path: str | None = None,
+) -> None:
+    """Evaluate a box-supervised detector as a counter (MAE/RMSE).
+
+    Mirrors the training-time hook: every image contributes a prediction
+    (including ``count = 0`` when the detector finds nothing), and the
+    count is the number of boxes with ``score >= score_thr``.
+    """
+    from elysia_cv.metrics.counting import CountingMetrics
+    from elysia_cv.models.detection.fcos.runtime import forward_test as fcos_forward_test
+    from elysia_cv.models.detection.yolo.runtime import forward_test as yolo_forward_test
+
+    is_yolo = bool(getattr(model, "_is_yolo", False))
+    forward_test_fn = getattr(model, "_forward_test_fn", None)
+    if forward_test_fn is None:
+        forward_test_fn = yolo_forward_test if is_yolo else fcos_forward_test
+
+    loader = _make_build_loader_fn(cfg, split=split)()
+    metrics = _build_metrics_from_config(cfg)
+    thr = max(
+        [getattr(m, "score_thr", 0.25) for m in metrics
+         if isinstance(m, CountingMetrics)] or [0.25]
+    )
+
+    rows: list[tuple[str, float, float]] = []
+    num_samples = 0
+    with torch.no_grad():
+        for batch in loader:
+            outputs = forward_test_fn(model, batch, device=device)
+            preds = outputs.get("pred_instances", [])
+            gt_bboxes = batch.get("gt_bboxes", [])
+            gt_labels = batch.get("gt_labels", [])
+
+            for i in range(len(preds)):
+                if is_yolo:
+                    det = preds[i]
+                    n_pred = int((det[:, 4] >= thr).sum().item()) if det.numel() else 0
+                else:
+                    scores_i = preds[i]["scores"]
+                    n_pred = int((scores_i >= thr).sum().item()) if scores_i.numel() else 0
+                n_gt = len(gt_bboxes[i]) if i < len(gt_bboxes) else 0
+                num_samples += 1
+                if dump_path:
+                    paths = list(batch.get("img_path", []) or [])
+                    name = paths[i] if i < len(paths) else f"#{len(rows)}"
+                    rows.append((str(name), float(n_pred), float(n_gt)))
+
+                for m in metrics:
+                    if isinstance(m, CountingMetrics):
+                        try:
+                            m.update(pred_count=[n_pred], gt_count=[n_gt])
+                        except Exception:
+                            pass
+                        continue
+                    try:
+                        if is_yolo:
+                            det = preds[i]
+                            m.update(
+                                pred_boxes=det[:, :4],
+                                pred_scores=det[:, 4],
+                                pred_labels=det[:, 5].long(),
+                                gt_boxes=gt_bboxes[i],
+                                gt_labels=gt_labels[i] if i < len(gt_labels) else None,
+                            )
+                        else:
+                            m.update(
+                                pred_boxes=preds[i]["bboxes"],
+                                pred_scores=preds[i]["scores"],
+                                pred_labels=preds[i]["labels"],
+                                gt_boxes=gt_bboxes[i],
+                                gt_labels=gt_labels[i] if i < len(gt_labels) else None,
+                            )
+                    except Exception:
+                        pass
+
+    print("\n" + "=" * 50)
+    print(f"  Evaluation Results ({split})")
+    print("=" * 50)
+    _report_metrics(metrics)
+    print(f"  {'num_samples':<20s}: {num_samples}")
+    print(f"  {'score_thr':<20s}: {thr}")
+    if dump_path:
+        _dump_pred_rows(dump_path, rows)
     print("=" * 50)
 
 

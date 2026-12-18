@@ -5,8 +5,8 @@ Usage:
     python tools/analyze.py <config.yaml> --checkpoint <model.pt> [--num-samples 10]
 
 Example:
-    python tools/analyze.py configs/experiments/cassava_resnet50.yaml \\
-        --checkpoint outputs/checkpoints/cassava_resnet50/checkpoint_best.pt \\
+    python tools/analyze.py configs/experiments/resnet50_imagenet.yaml \\
+        --checkpoint outputs/checkpoints/<run>/checkpoint_best.pt \\
         --num-samples 5
 
 Output (saved to outputs/checkpoints/<model>/analysis/):

@@ -39,7 +39,7 @@ class TrainingEngine:
 
     Usage::
 
-        config = load_cv_config_with_object("configs/experiments/cassava_resnet50.yaml")
+        config = load_cv_config_with_object("configs/experiments/resnet50_imagenet.yaml")
         engine = TrainingEngine(
             config,
             build_model_fn=_my_build_model,
@@ -274,6 +274,15 @@ def _build_loader_from_config(data_cfg: Any, full_config: Any = None) -> Any:
     if "PackCountInputs" in transform_types:
         from elysia_cv.models.counting.csnet.runtime import collate_count_batch
         collate_fn = collate_count_batch
+    elif "PackDensityInputs" in transform_types:
+        from elysia_cv.models.counting.density.runtime import collate_density_batch
+        collate_fn = collate_density_batch
+    elif "PackPointInputs" in transform_types:
+        from elysia_cv.models.counting.p2pnet.runtime import collate_point_batch
+        collate_fn = collate_point_batch
+    elif "PackLocalCountInputs" in transform_types:
+        from elysia_cv.models.counting.tasselnet.runtime import collate_local_count_batch
+        collate_fn = collate_local_count_batch
     elif dataset_name.upper() == "COCO":
         from elysia_cv.models.detection.fcos.runtime import (
             _collate_detection_batch,

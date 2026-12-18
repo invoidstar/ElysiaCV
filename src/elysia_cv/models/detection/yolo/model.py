@@ -11,8 +11,12 @@ Usage
 
 from __future__ import annotations
 
+import logging
+
 import torch
 import torch.nn as nn
+
+logger = logging.getLogger(__name__)
 
 from .backbone import CSPDarkNet, C2f, C3k2, A2C2f
 from .neck import PAN
@@ -111,10 +115,36 @@ class YOLODetector(nn.Module):
         return {"cls_scores": cls_scores, "reg_preds": reg_preds}
 
 
-def build_yolo(variant: str, num_classes: int = 80, pretrained: bool = False) -> YOLODetector:
-    """Convenience factory — builds and optionally loads pretrained weights."""
+def build_yolo(
+    variant: str,
+    num_classes: int = 80,
+    pretrained: bool = False,
+    pretrained_path: str | None = None,
+) -> YOLODetector:
+    """Convenience factory — builds and optionally loads pretrained weights.
+
+    When ``pretrained`` is set, the official Ultralytics checkpoint for
+    ``variant`` is downloaded (cached under ``/data/hdd3/chuqi/pretrained``) and
+    matched layer by layer via :func:`weights.load_weights`; tensors whose shape
+    differs (e.g. the detection head when ``num_classes`` changes) stay randomly
+    initialised. Download failures degrade to training from scratch.
+    """
     model = YOLODetector(variant, num_classes)
-    if pretrained:
-        # P2 will implement weight loading
-        raise NotImplementedError("Pretrained weight loading — coming in P2")
+    if not pretrained and pretrained_path is None:
+        return model
+
+    from .weights import download_weights, load_weights
+
+    try:
+        ckpt = pretrained_path or download_weights(variant)
+        matched, partial, skipped = load_weights(
+            model, ckpt, variant_name=variant, strict=False, verbose=False
+        )
+        logger.info(
+            "YOLO pretrained: matched=%d partial=%d skipped=%d (%s)",
+            matched, partial, skipped, ckpt,
+        )
+    except Exception as exc:  # pragma: no cover - network dependent
+        logger.warning("YOLO pretrained weights unavailable (%s); training from scratch.", exc)
+
     return model
