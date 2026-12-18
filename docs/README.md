@@ -12,6 +12,7 @@
 | `guides/` | 用户操作指南（训练/评测/配置/扩展，覆盖分类/检测/分割/动作识别） | [guides/training.md](guides/training.md) |
 | `infrastructure/` | 长期架构合同、性能优化依据 | [infrastructure/architecture.md](infrastructure/architecture.md) |
 | `assets/` | 静态资源（架构图、截图） | — |
+| `projects/` | 客户项目文档（论文、实验报告、结果），**只留本地、不入库** | [projects/README.md](projects/README.md) |
 
 ---
 

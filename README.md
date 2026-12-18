@@ -132,8 +132,8 @@ python -m pip install -e .
 ### 2. 启动训练
 
 ```bash
-# 分类训练（Cassava 疾病分类）
-elysia train configs/experiments/cassava_resnet18.yaml
+# 分类训练（ImageNet 结构的 ResNet-50 示例）
+elysia train configs/experiments/resnet50_imagenet.yaml
 
 # 检测训练（COCO，需要 COCO 数据集）
 elysia train configs/detection/fcos_resnet50_coco.yaml \

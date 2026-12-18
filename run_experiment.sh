@@ -5,12 +5,12 @@
 # Modeled after ElysiaRobot's run_policy.sh.  One config YAML, one command.
 #
 # Usage:
-#   bash run_experiment.sh configs/experiments/cassava_resnet50.yaml
-#   bash run_experiment.sh configs/experiments/cassava_resnet50.yaml --gpu 6
-#   bash run_experiment.sh configs/experiments/cassava_resnet50.yaml --ddp 2
-#   bash run_experiment.sh configs/experiments/cassava_resnet50.yaml --gpu 0,1 --ddp 2
-#   bash run_experiment.sh configs/experiments/cassava_resnet50.yaml --dry-run
-#   bash run_experiment.sh configs/experiments/cassava_resnet50.yaml --set optim.params.lr=0.001
+#   bash run_experiment.sh configs/experiments/resnet50_imagenet.yaml
+#   bash run_experiment.sh configs/experiments/resnet50_imagenet.yaml --gpu 6
+#   bash run_experiment.sh configs/experiments/resnet50_imagenet.yaml --ddp 2
+#   bash run_experiment.sh configs/experiments/resnet50_imagenet.yaml --gpu 0,1 --ddp 2
+#   bash run_experiment.sh configs/experiments/resnet50_imagenet.yaml --dry-run
+#   bash run_experiment.sh configs/experiments/resnet50_imagenet.yaml --set optim.params.lr=0.001
 # ==========================================================================
 set -euo pipefail
 

@@ -47,15 +47,15 @@ configs/
 每个实验配置文件通过 `_base_` 列表引用多类配置，从左到右合并：
 
 ```yaml
-# configs/experiments/cassava_resnet50.yaml
+# configs/experiments/<task>_<model>.yaml
 _base_:
   - ../_base_/default_runtime.yaml   # 1. 引擎、tracking 默认值
   - ../models/resnet50.yaml          # 2. 模型架构 + 优化器 + 调度器
-  - ../datasets/cassava.yaml         # 3. 数据集路径 + loader 配置
+  - ../datasets/<dataset>.yaml       # 3. 数据集路径 + loader 配置
 
 run:
-  name: cassava_resnet50             # 4. 实验级覆盖（最高优先级）
-  output_dir: ./outputs/checkpoints/cassava_resnet50
+  name: <run_name>                   # 4. 实验级覆盖（最高优先级）
+  output_dir: ./outputs/checkpoints/<run_name>
 
 data:
   train:

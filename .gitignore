@@ -17,14 +17,20 @@ env/
 *.swo
 
 
-# ML / Training outputs
+# ML / Training outputs — outputs/<project>/ holds checkpoints, logs, figures,
+# predictions and benchmarks for every client project.
 outputs/
 *.pt
 *.pth
 *.ckpt
 
-# Training logs (entire directory is experiment-private)
+# Legacy top-level log dir (logs now live in outputs/<project>/logs)
 logs/
+
+# Client project workspaces — code, configs, docs and artifacts stay local.
+# The published repository is the ElysiaCV library only.
+projects/
+docs/projects/
 
 # Research / paper material — must not be published
 docs/paper/

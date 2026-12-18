@@ -55,26 +55,25 @@ ElysiaCV/
 ├── .github/workflows/ci.yml  ← CI: lint + test + coverage
 ├── tools/train.py / test.py / infer.py  ← 训练/评测/推理入口
 │
+├── configs/                        配置模板（公开数据集 + 示例组合）
+│   ├── _base_/default_runtime.yaml
+│   ├── models/ · datasets/         模型与公开数据集规格
+│   ├── experiments/                示例组合（resnet50_imagenet 等）
+│   └── detection/ · segmentation/ · action_recognition/
+│
 │  ╔══════════════════════════════════════════════════════════════╗
-│  ║  📦 项目侧 — Cassava 木薯叶片病害细粒度分类实验                ║
+│  ║  🗂 本地项目工作区 — 客户项目，不入库                          ║
+│  ║     索引见 docs/projects/README.md                            ║
 │  ╠══════════════════════════════════════════════════════════════╣
-│  ║  论文底稿与实验报告见 docs/paper/                             ║
+├──╢ projects/<项目>/                                             ║
+│  ║    ├── configs/    项目自有配置（自带 _base_/ 与模型副本）      ║
+│  ║    ├── scripts/    项目脚本与 launchers                        ║
+│  ║    └── tools/      项目专用分析与可视化                        ║
+├──╢ docs/projects/<项目>/   论文、实验报告、结果与结论              ║
+├──╢ outputs/<项目>/          唯一产物根：checkpoints/ logs/ figures/║
+│  ║                          predictions/ bench/                  ║
 │  ║                                                              ║
-├──╢ configs/                                                     ║
-│  ║ ├── models/mlp.yaml .. herbs_swin_base.yaml  模型定义          ║
-│  ║ ├── datasets/cassava.yaml / plantvillage_apple.yaml           ║
-│  ║ │        ade20k.yaml / cityscapes.yaml  分割数据集             ║
-│  ║ ├── action_recognition/                动作识别 model + base  ║
-│  ║ │   ├── _base_/video_base.yaml         视频训练 base config    ║
-│  ║ │   └── tsn/tsm/mvitv2/r3d/x3d/xclip/                        ║
-│  ║ │       st_adapter/uniformerv2  (8 个 UCF101 配置)            ║
-│  ║ ├── experiments/                       实验组合 (cassava /     ║
-│  ║ │        plantvillage_apple / 分割 / resnet50_imagenet)       ║
-│  ║ ├── detection/ · segmentation/ · classification/ 任务配置     ║
-│  ║                                                              ║
-├──╢ scripts/launchers/                    批量实验启动脚本        ║
-├──╢ tools/analyze.py / profile.py           训练后分析 + FLOPs 分析 ║
-│  ║                                                              ║
+│  ║  现有：disease_recognition（病害识别）/ wheat_counting（计数）  ║
 │  ╚══════════════════════════════════════════════════════════════╝
 │
 ├── tests/                         pytest (10 套, 163 tests)
@@ -178,39 +177,39 @@ black --check src/ tests/ tools/
 
 ```bash
 # 单卡
-python tools/train.py configs/experiments/cassava_resnet50.yaml
+python tools/train.py configs/experiments/resnet50_imagenet.yaml
 
 # 单卡 + 断点续训
-python tools/train.py configs/experiments/cassava_resnet50.yaml --resume
+python tools/train.py configs/experiments/resnet50_imagenet.yaml --resume
 
 # 多卡 (torchrun)
 CUDA_VISIBLE_DEVICES=0,1 torchrun --nproc_per_node=2 \
-    tools/train.py configs/experiments/cassava_resnet50.yaml
+    tools/train.py configs/experiments/resnet50_imagenet.yaml
 
 # 带覆盖
-python tools/train.py configs/experiments/cassava_vit_b16.yaml \
+python tools/train.py configs/experiments/resnet50_imagenet.yaml \
     --set schedule.steps=100 optim.params.lr=0.001
 ```
 
 ### 4.6 评测
 
 ```bash
-python tools/test.py configs/experiments/cassava_resnet50.yaml \
-    --checkpoint outputs/checkpoints/xxx/checkpoint_best.pt
+python tools/test.py configs/experiments/resnet50_imagenet.yaml \
+    --checkpoint outputs/<project>/checkpoints/<run>/checkpoint_best.pt
 
-python tools/infer.py configs/experiments/cassava_resnet50.yaml \
-    -c outputs/checkpoints/xxx/checkpoint_best.pt -i image.jpg
+python tools/infer.py configs/experiments/resnet50_imagenet.yaml \
+    -c outputs/<project>/checkpoints/<run>/checkpoint_best.pt -i image.jpg
 
-elysia config dump configs/experiments/cassava_resnet50.yaml
+elysia config dump configs/experiments/resnet50_imagenet.yaml
 
-bash scripts/launchers/run_cassava_experiments.sh
+bash run_experiment.sh configs/experiments/resnet50_imagenet.yaml
 ```
 
 ### 4.7 训练后分析
 
 ```bash
-python tools/analyze.py configs/experiments/cassava_resnet50.yaml \
-    --checkpoint outputs/checkpoints/cassava_resnet50/checkpoint_best.pt
+python tools/analyze.py configs/experiments/resnet50_imagenet.yaml \
+    --checkpoint outputs/<project>/checkpoints/<run>/checkpoint_best.pt
 ```
 
 输出：`analysis/confusion_matrix.png`、`analysis/per_class_report.txt`、`analysis/gradcam/`、`analysis/training_curves.png`（自动生成）、`analysis/pr_curves.png`（需手动调用 `plot_pr_curves()`）
@@ -219,7 +218,7 @@ python tools/analyze.py configs/experiments/cassava_resnet50.yaml \
 
 ```bash
 # FLOPs + 参数量分析
-python tools/profile.py configs/experiments/cassava_resnet50.yaml
+python tools/profile.py configs/experiments/resnet50_imagenet.yaml
 python tools/profile.py <config.yaml> --input-size 3 224 224 --verbose
 ```
 

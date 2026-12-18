@@ -18,7 +18,7 @@ python tools/train.py <config.yaml> [--set key=value ...] [--resume checkpoint.p
 
 ```bash
 # 分类（组合配置：模型 + 数据集）
-python tools/train.py configs/experiments/cassava_resnet50.yaml
+python tools/train.py configs/experiments/resnet50_imagenet.yaml
 
 # 或直接指定模型和数据集（旧格式）
 python tools/train.py configs/experiments/resnet50_imagenet.yaml
@@ -58,7 +58,7 @@ python tools/train.py configs/experiments/resnet50_imagenet.yaml \
 
 ```bash
 python tools/train.py configs/experiments/resnet50_imagenet.yaml \
-    --resume ./outputs/checkpoints/checkpoint_step_10000.pt
+    --resume ./outputs/<project>/checkpoints/<run>/checkpoint_step_10000.pt
 ```
 
 恢复时模型权重、优化器状态、scheduler 状态全部一致。
@@ -383,7 +383,7 @@ engine:
 
 ### 如何查看训练过程中的指标曲线
 
-训练结束后会自动在 `outputs/<name>/analysis/training_curves.png` 生成曲线。也可以在训练过程中直接打开该文件（每轮 eval 后更新一次）。
+训练结束后会自动在 `outputs/<project>/<run>/analysis/training_curves.png` 生成曲线。也可以在训练过程中直接打开该文件（每轮 eval 后更新一次）。
 
 ### 如何生成检测的 PR 曲线
 

@@ -16,16 +16,15 @@ configs/
 │   ├── resnet18.yaml .. resnet50.yaml
 │   ├── vit_b16.yaml .. vit_l16.yaml
 │   ├── swin_tiny.yaml .. swin_base.yaml
-├── datasets/                          # 数据集规格定义
-│   ├── cassava.yaml
+├── datasets/                          # 数据集规格定义（公开数据集）
 │   ├── ade20k.yaml
-│   └── cityscapes.yaml
-├── experiments/                       # 模型 + 数据集组合实验
-│   ├── cassava_*.yaml
+│   ├── cityscapes.yaml
+│   ├── fsc147.yaml
+│   └── mtc.yaml
+├── experiments/                       # 模型 + 数据集组合实验（示例）
+│   ├── resnet50_imagenet.yaml
 │   ├── ade20k_fcn_r50.yaml
 │   └── cityscapes_fcn_r50.yaml
-├── classification/                    # 独立分类任务配置
-│   └── resnet50_imagenet.yaml
 ├── detection/                         # 检测任务配置
 │   ├── fcos_resnet50_coco.yaml
 │   └── _base_/                        # YOLO 基础配置（22 个变体）
@@ -43,7 +42,9 @@ configs/
     └── uniformerv2_ucf101.yaml
 ```
 
-配置采用**模型+数据集分离组合**模式：`experiments/cassava_resnet50.yaml` 通过 `_base_` 组合 `models/resnet50.yaml` + `datasets/cassava.yaml`，减少重复配置。
+配置采用**模型+数据集分离组合**模式：`experiments/resnet50_imagenet.yaml` 通过 `_base_` 组合 `models/resnet50.yaml` + 数据集规格，减少重复配置。
+
+> 具体客户的实验配置不放在这里。每个项目在 `projects/<项目>/configs/` 下自带 `_base_`、模型与数据集定义，见 `docs/projects/README.md`。
 
 ---
 
@@ -68,24 +69,24 @@ configs/
 
 ```bash
 # 组合式配置（推荐 — 模型+数据集分离）
-python tools/train.py configs/experiments/cassava_resnet50.yaml
+python tools/train.py configs/experiments/resnet50_imagenet.yaml
 
 # 独立任务配置
 python tools/train.py configs/experiments/resnet50_imagenet.yaml
 
 # 断点续训
-python tools/train.py configs/experiments/cassava_resnet50.yaml --resume
+python tools/train.py configs/experiments/resnet50_imagenet.yaml --resume
 
 # 覆盖参数
 python tools/train.py configs/detection/fcos_resnet50_coco.yaml \
     --set data.train.dataset_root=/data/coco schedule.steps=50000
 
 # 查看完整展开配置
-elysia config dump configs/experiments/cassava_resnet50.yaml
+elysia config dump configs/experiments/resnet50_imagenet.yaml
 
 # 多卡 (torchrun)
 CUDA_VISIBLE_DEVICES=0,1 torchrun --nproc_per_node=2 \
-    tools/train.py configs/experiments/cassava_resnet50.yaml
+    tools/train.py configs/experiments/resnet50_imagenet.yaml
 ```
 
 ---
